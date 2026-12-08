@@ -132,7 +132,8 @@ function agrupar(colunas: ColunaQuadro[], atividades: AtividadeQuadro[]): Itens 
 /**
  * Altura do quadro = do topo dele até o fim da janela (menos o padding
  * inferior do <main>), em --altura-quadro. Assim a barra de rolagem
- * horizontal fica sempre na base da tela e cada coluna rola sozinha. Mede de
+ * horizontal fica sempre na base da tela e o quadro inteiro (todas as colunas
+ * juntas) rola na vertical. Mede de
  * novo ao redimensionar e quando o conteúdo acima muda de altura (filtros
  * quebrando linha). Sem estado do React: só a variável CSS do elemento.
  */
@@ -478,17 +479,19 @@ export function Quadro({ colunas, atividades, categorias, usuarios, hoje, usuari
           <SortableContext items={ordem.map(idColuna)} strategy={horizontalListSortingStrategy}>
             {/*
               Altura de tela (--altura-quadro, medida; calc de reserva) com
-              mínimo: a barra horizontal fica na base da janela e as colunas
-              rolam por dentro. No celular os filtros ocupam muito: o mínimo é
-              quase a tela toda (rola-se a página até o quadro, que então
-              ocupa a tela). O dnd-kit rola sozinho o quadro e as colunas
-              ao arrastar perto das bordas.
+              mínimo: a barra horizontal fica na base da janela. As colunas
+              crescem até o fim do conteúdo (sem rolagem própria) e o quadro
+              rola nas duas direções, todas as colunas juntas na vertical, com
+              os cabeçalhos fixos no topo. No celular os filtros ocupam muito:
+              o mínimo é quase a tela toda (rola-se a página até o quadro, que
+              então ocupa a tela). O dnd-kit rola sozinho o quadro ao arrastar
+              perto das bordas.
             */}
             <div
               ref={quadroRef}
-              className="-mx-4 h-[var(--altura-quadro,calc(100dvh-16rem))] min-h-[calc(100dvh-6rem)] overflow-x-auto overflow-y-hidden px-4 pb-2 md:-mx-6 md:min-h-96 md:px-6"
+              className="-mx-4 h-[var(--altura-quadro,calc(100dvh-16rem))] min-h-[calc(100dvh-6rem)] overflow-auto px-4 pb-2 md:-mx-6 md:min-h-96 md:px-6"
             >
-              <div className="flex h-full w-max items-start gap-4">
+              <div className="flex min-h-full w-max items-start gap-4">
                 {colunasEmOrdem.map((c, i) => (
                   <ColunaKanban
                     key={c.id}
@@ -622,13 +625,14 @@ function ColunaKanban({
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         // A cor pinta a coluna inteira, em tom pastel; os cartões ficam neutros.
-        // max-h-full: a coluna não passa da altura do quadro; a lista rola por dentro.
-        "flex max-h-full w-72 shrink-0 flex-col rounded-xl border",
+        // Altura do conteúdo: a coluna cresce com as atividades e quem rola é o quadro.
+        "flex w-72 shrink-0 flex-col rounded-xl border",
         CLASSES_COR[coluna.cor].coluna,
         isDragging && "opacity-40",
       )}
     >
-      <header className="flex shrink-0 items-center gap-1.5 p-2 pb-1">
+      {/* sticky: o cabeçalho fica no topo do quadro enquanto as atividades rolam; bg-inherit usa a cor da coluna. */}
+      <header className="sticky top-0 z-10 flex shrink-0 items-center gap-1.5 rounded-t-xl bg-inherit p-2 pb-1">
         <button
           ref={setActivatorNodeRef}
           type="button"
@@ -689,7 +693,7 @@ function ColunaKanban({
 
       <SortableContext items={ids.map(idAtividade)} strategy={verticalListSortingStrategy}>
         <ol
-          className="flex min-h-14 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-2 py-1"
+          className="flex min-h-14 flex-col gap-2 px-2 py-1"
           aria-labelledby={tituloId}
         >
           {ids.map((id) => {
