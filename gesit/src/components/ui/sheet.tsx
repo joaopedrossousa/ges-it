@@ -7,7 +7,7 @@ import { XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
-/** Painel lateral (Dialog do Radix ancorado à direita), no estilo do shadcn. */
+/** Painel lateral (Dialog do Radix ancorado à direita ou à esquerda), no estilo do shadcn. */
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
 }
@@ -23,8 +23,9 @@ function SheetClose({ ...props }: React.ComponentProps<typeof SheetPrimitive.Clo
 function SheetContent({
   className,
   children,
+  side = "right",
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Content>) {
+}: React.ComponentProps<typeof SheetPrimitive.Content> & { side?: "left" | "right" }) {
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
@@ -34,7 +35,10 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex h-full w-full flex-col bg-popover text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-200 outline-none sm:max-w-lg data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right",
+          "fixed inset-y-0 z-50 flex h-full w-full flex-col bg-popover text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-200 outline-none sm:max-w-lg data-open:animate-in data-closed:animate-out",
+          side === "right"
+            ? "right-0 data-open:slide-in-from-right data-closed:slide-out-to-right"
+            : "left-0 data-open:slide-in-from-left data-closed:slide-out-to-left",
           className
         )}
         {...props}

@@ -3,6 +3,10 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Menu lateral recolhido (MenuLateral em src/components/layout/menu-lateral.tsx):
+   vale para o <aside data-menu-lateral data-recolhido> e o que está dentro dele
+   (a gaveta do celular, fora dele, continua expandida). */
+@custom-variant menu-recolhido (&:where([data-menu-lateral][data-recolhido], [data-menu-lateral][data-recolhido] *));
 
 @theme inline {
   --color-background: var(--background);
