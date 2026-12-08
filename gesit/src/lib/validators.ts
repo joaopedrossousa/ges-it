@@ -604,6 +604,8 @@ export const lancamentoSchema = z
       .default("a_prazo"),
     vencimento: dataOpcional,
     pago_onfly: z.boolean().default(false),
+    /** Usuário do sistema que pagou pela Onfly (obrigatório com pago_onfly). */
+    onfly_pago_por: idOpcional("Usuário inválido."),
     valor: valorEmReais("O valor não pode ser negativo.").pipe(
       z.number({ error: "Informe o valor." }),
     ),
@@ -631,8 +633,21 @@ export const lancamentoSchema = z
     message: "Só lançamentos à vista podem ser pagos via Onfly.",
     path: ["pago_onfly"],
   })
-  // Fora de "pago" a data some (a check do banco exige).
-  .transform((d) => (d.situacao === "pago" ? d : { ...d, data_pagamento: null }));
+  // Onfly: o lançamento é feito depois do pagamento (cancelado continua possível).
+  .refine((d) => !d.pago_onfly || d.situacao === "pago" || d.situacao === "cancelado", {
+    message: "Lançamento pago via Onfly fica com a situação Pago.",
+    path: ["situacao"],
+  })
+  .refine((d) => !d.pago_onfly || d.onfly_pago_por !== null, {
+    message: "Informe quem pagou pela Onfly.",
+    path: ["onfly_pago_por"],
+  })
+  // Fora de "pago" a data some e, sem Onfly, quem pagou também (checks do banco).
+  .transform((d) => ({
+    ...d,
+    data_pagamento: d.situacao === "pago" ? d.data_pagamento : null,
+    onfly_pago_por: d.pago_onfly ? d.onfly_pago_por : null,
+  }));
 
 /** Mudança rápida de situação na linha do lançamento. */
 export const situacaoLancamentoSchema = z

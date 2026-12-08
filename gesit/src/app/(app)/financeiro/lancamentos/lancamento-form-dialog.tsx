@@ -50,6 +50,7 @@ import {
 } from "@/lib/financeiro";
 import type { ServicoFinanceiroOpcao } from "@/lib/financeiro-servidor";
 import { formatarDataHora, hojeEmPalmas } from "@/lib/format";
+import { nomeUsuario, type UsuarioSistema } from "@/lib/atividades";
 import type { LojaOpcao } from "@/lib/lojas";
 import {
   MODALIDADES_PAGAMENTO,
@@ -78,6 +79,8 @@ export type LancamentoEditavel = {
   loja_id: string | null;
   modalidade_pagamento: ModalidadePagamento;
   pago_onfly: boolean;
+  /** Usuário do sistema que pagou pela Onfly. */
+  onfly_pago_por: string | null;
   /** Nulo só à vista (migration 032). */
   vencimento: string | null;
   valor: number;
@@ -95,6 +98,10 @@ export type LancamentoEditavel = {
 type Props = {
   lojas: LojaOpcao[];
   servicos: ServicoFinanceiroOpcao[];
+  /** Usuários do sistema: quem pagou pela Onfly. */
+  usuarios: UsuarioSistema[];
+  /** Quem está logado: sugestão para "Pago por" ao marcar Onfly. */
+  usuarioAtualId: string | null;
   /** "AAAA-MM-01": o mês aberto na tela (novo lançamento). */
   competenciaPadrao: string;
   /** Ausente = novo lançamento. */
@@ -116,6 +123,7 @@ const CAMPOS = [
   "loja_id",
   "modalidade_pagamento",
   "pago_onfly",
+  "onfly_pago_por",
   "vencimento",
   "valor",
   "situacao",
@@ -129,6 +137,8 @@ type Campo = (typeof CAMPOS)[number];
 export function LancamentoFormDialog({
   lojas,
   servicos,
+  usuarios,
+  usuarioAtualId,
   competenciaPadrao,
   lancamento,
   trigger,
@@ -160,6 +170,8 @@ export function LancamentoFormDialog({
         <FormLancamento
           lojas={lojas}
           servicos={servicos}
+          usuarios={usuarios}
+          usuarioAtualId={usuarioAtualId}
           competenciaPadrao={competenciaPadrao}
           lancamento={lancamento}
           onSalvo={(aviso) => {
@@ -182,6 +194,8 @@ export function LancamentoFormDialog({
 function FormLancamento({
   lojas,
   servicos,
+  usuarios,
+  usuarioAtualId,
   competenciaPadrao,
   lancamento,
   onSalvo,
@@ -219,6 +233,7 @@ function FormLancamento({
       loja_id: lancamento?.loja_id ?? "",
       modalidade_pagamento: lancamento?.modalidade_pagamento ?? "a_prazo",
       pago_onfly: lancamento?.pago_onfly ?? false,
+      onfly_pago_por: lancamento?.onfly_pago_por ?? "",
       vencimento: lancamento?.vencimento ?? "",
       valor: valorParaCampo(lancamento?.valor),
       situacao: lancamento?.situacao ?? "solicitado_compras",
@@ -255,6 +270,35 @@ function FormLancamento({
   const situacao = useWatch({ control, name: "situacao" });
   const modalidade = useWatch({ control, name: "modalidade_pagamento" });
   const aVista = modalidade === "a_vista";
+  const onfly = useWatch({ control, name: "pago_onfly" }) === true;
+
+  // "Pago por" (Onfly): usuários do sistema; um que não esteja mais na lista
+  // continua aparecendo no lançamento que já o tem.
+  const opcoesPagador: OpcaoLista[] = usuarios.map((u) => ({
+    value: u.id,
+    label: nomeUsuario(u),
+    descricao: u.email,
+  }));
+  if (
+    lancamento?.onfly_pago_por &&
+    !usuarios.some((u) => u.id === lancamento.onfly_pago_por)
+  ) {
+    opcoesPagador.push({ value: lancamento.onfly_pago_por, label: "Usuário removido" });
+  }
+
+  /** Onfly: o lançamento é feito depois do pagamento, então já fica Pago. */
+  function marcarOnfly(marcado: boolean) {
+    setValue("pago_onfly", marcado, opcoes);
+    if (!marcado) {
+      setValue("onfly_pago_por", "", opcoes);
+      return;
+    }
+    if (getValues("situacao") !== "pago") setValue("situacao", "pago", opcoes);
+    if (!getValues("data_pagamento")) setValue("data_pagamento", hojeEmPalmas(), opcoes);
+    if (!getValues("onfly_pago_por") && usuarioAtualId) {
+      setValue("onfly_pago_por", usuarioAtualId, opcoes);
+    }
+  }
 
   const opcoes = { shouldValidate: false, shouldDirty: true } as const;
 
@@ -489,7 +533,7 @@ function FormLancamento({
                   if (!ehModalidadePagamento(v)) return;
                   field.onChange(v);
                   // Onfly só à vista; a prazo volta a exigir o vencimento.
-                  if (v !== "a_vista") setValue("pago_onfly", false, opcoes);
+                  if (v !== "a_vista") marcarOnfly(false);
                 }}
                 disabled={isPending}
               >
@@ -525,7 +569,7 @@ function FormLancamento({
                   id="lanc-onfly"
                   ref={field.ref}
                   checked={aVista && field.value === true}
-                  onCheckedChange={(v) => field.onChange(v === true)}
+                  onCheckedChange={(v) => marcarOnfly(v === true)}
                   onBlur={field.onBlur}
                   disabled={isPending || !aVista}
                   aria-invalid={Boolean(erro("pago_onfly"))}
@@ -544,11 +588,38 @@ function FormLancamento({
           />
           <p id="lanc-onfly-ajuda" className="text-xs text-muted-foreground">
             {aVista
-              ? "Marque se o pagamento foi feito pela Onfly."
+              ? "Marque se o pagamento foi feito pela Onfly. A situação passa a Pago."
               : "Disponível só para lançamentos à vista."}
           </p>
           <MensagemErro id="lanc-onfly-erro" mensagem={erro("pago_onfly")} />
         </div>
+
+        {aVista && onfly && (
+          <div className="grid gap-2">
+            <Label htmlFor="lanc-onfly-pago-por">Pago por</Label>
+            <Controller
+              control={control}
+              name="onfly_pago_por"
+              render={({ field }) => (
+                <ComboboxLista
+                  id="lanc-onfly-pago-por"
+                  ref={field.ref}
+                  opcoes={opcoesPagador}
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  placeholder="Selecione quem pagou"
+                  placeholderBusca="Buscar usuário..."
+                  vazio="Nenhum usuário encontrado."
+                  disabled={isPending}
+                  invalid={Boolean(erro("onfly_pago_por"))}
+                  descritoPor={descrito("onfly-pago-por", erro("onfly_pago_por"))}
+                />
+              )}
+            />
+            <MensagemErro id="lanc-onfly-pago-por-erro" mensagem={erro("onfly_pago_por")} />
+          </div>
+        )}
 
         <div className="grid gap-2">
           <Label htmlFor="lanc-vencimento">
@@ -606,6 +677,10 @@ function FormLancamento({
                 onValueChange={(v) => {
                   if (!ehSituacaoPagamento(v)) return;
                   field.onChange(v);
+                  // Onfly só pago (ou cancelado): outra situação desmarca.
+                  if (v !== "pago" && v !== "cancelado" && getValues("pago_onfly")) {
+                    marcarOnfly(false);
+                  }
                   if (v === "pago" && !getValues("data_pagamento")) {
                     setValue("data_pagamento", hojeEmPalmas(), opcoes);
                   }

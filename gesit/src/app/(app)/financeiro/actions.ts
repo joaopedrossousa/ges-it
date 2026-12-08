@@ -195,6 +195,20 @@ export async function alterarSituacaoLancamento(
   if (!parsed.success) return errosDoZod(parsed.error);
 
   const supabase = await createClient();
+  // Onfly só fica pago ou cancelado (check lancamentos_onfly_pago, migration 032).
+  if (parsed.data.situacao !== "pago" && parsed.data.situacao !== "cancelado") {
+    const { data: atual } = await supabase
+      .from("lancamentos")
+      .select("pago_onfly")
+      .eq("id", id)
+      .maybeSingle();
+    if (atual?.pago_onfly) {
+      return {
+        ok: false,
+        error: "Este lançamento foi pago via Onfly. Para mudar a situação, desmarque o Onfly em Editar.",
+      };
+    }
+  }
   const { data, error } = await supabase
     .from("lancamentos")
     .update(parsed.data)

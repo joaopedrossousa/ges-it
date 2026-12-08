@@ -41,6 +41,7 @@ import { listarUsuariosSistema } from "@/lib/atividades-servidor";
 import { lerFiltrosLancamentos } from "@/lib/filtros-financeiro";
 import { formatarDataISO, formatarMoeda } from "@/lib/format";
 import { listarLojasOpcoes } from "@/lib/lojas";
+import { usuarioLogadoId } from "@/lib/sessao";
 import { createClient } from "@/lib/supabase/server";
 import { TIPOS_DESPESA } from "@/lib/types";
 import { nomeDoAutor, nomesDeUsuarios, type AutorExibicao } from "@/lib/usuarios-servidor";
@@ -97,14 +98,18 @@ export default function LancamentosPage({ searchParams }: PageProps<"/financeiro
 async function NovoLancamento({ searchParams }: { searchParams: SearchParams }) {
   await connection(); // sessão (o Supabase lê Date.now()) e horário: só na requisição
   const { mes } = lerFiltrosLancamentos(await searchParams);
-  const [lojas, servicos] = await Promise.all([
+  const [lojas, servicos, usuarios, usuarioAtualId] = await Promise.all([
     listarLojasOpcoes(),
     listarServicosFinanceirosOpcoes(),
+    listarUsuariosSistema().catch(() => []),
+    usuarioLogadoId(),
   ]);
   return (
     <LancamentoFormDialog
       lojas={lojas}
       servicos={servicos}
+      usuarios={usuarios}
+      usuarioAtualId={usuarioAtualId}
       competenciaPadrao={competenciaDoMes(mes)}
       trigger={
         <Button>
@@ -149,6 +154,7 @@ function paraEdicao(
     loja_id: l.loja_id,
     modalidade_pagamento: l.modalidade_pagamento ?? "a_prazo",
     pago_onfly: l.pago_onfly ?? false,
+    onfly_pago_por: l.onfly_pago_por,
     vencimento: l.vencimento,
     valor: l.valor,
     situacao: l.situacao,
@@ -165,23 +171,25 @@ function paraEdicao(
 async function Conteudo({ searchParams }: { searchParams: SearchParams }) {
   await connection(); // sessão (o Supabase lê Date.now()) e horário: só na requisição
   const filtros = lerFiltrosLancamentos(await searchParams);
-  const [{ data, error }, lojas, servicos] = await Promise.all([
+  const [{ data, error }, lojas, servicos, usuarios, usuarioAtualId] = await Promise.all([
     buscarLancamentosDoMes(filtros),
     listarLojasOpcoes(),
     listarServicosFinanceirosOpcoes(),
     // Usuários do sistema junto (cache da requisição): nomesDeUsuarios, logo
-    // abaixo, já os encontra prontos, sem outra ida ao banco.
+    // abaixo, já os encontra prontos, sem outra ida ao banco. Também são as
+    // opções de "Pago por" (Onfly) no formulário.
     listarUsuariosSistema().catch(() => []),
+    usuarioLogadoId(),
   ]);
 
   if (error) {
     console.error("Erro ao listar lançamentos:", error);
     return <p className="text-destructive">Não foi possível carregar os lançamentos.</p>;
   }
-  // "Lançado por" no diálogo de edição: nome de exibição de quem criou.
+  // "Lançado por" no diálogo de edição e "Pago por" (Onfly) na tabela.
   const autores = await nomesDeUsuarios(
     await createClient(),
-    data.map((l) => l.criado_por),
+    data.flatMap((l) => [l.criado_por, l.onfly_pago_por]),
   );
 
   const filtrando = Boolean(
@@ -306,6 +314,14 @@ async function Conteudo({ searchParams }: { searchParams: SearchParams }) {
                       <TableCell>{l.loja_nome ?? "—"}</TableCell>
                       <TableCell className="whitespace-nowrap">
                         {rotuloModalidade(l.modalidade_pagamento, l.pago_onfly)}
+                        {l.pago_onfly && l.onfly_pago_por && (
+                          <div
+                            className="text-xs text-muted-foreground"
+                            title={nomeDoAutor(autores, l.onfly_pago_por)?.email ?? undefined}
+                          >
+                            Por {nomeDoAutor(autores, l.onfly_pago_por)?.nome}
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell className="tabular-nums">
                         {l.vencimento ? formatarDataISO(l.vencimento) : "—"}
@@ -371,6 +387,8 @@ async function Conteudo({ searchParams }: { searchParams: SearchParams }) {
                             <LancamentoFormDialog
                               lojas={lojas}
                               servicos={servicos}
+                              usuarios={usuarios}
+                              usuarioAtualId={usuarioAtualId}
                               competenciaPadrao={competencia}
                               lancamento={editavel}
                               trigger={

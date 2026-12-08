@@ -669,6 +669,7 @@ export type Database = {
           loja_id: string | null
           modalidade_pagamento: Database["public"]["Enums"]["modalidade_pagamento"]
           observacao: string | null
+          onfly_pago_por: string | null
           pago_onfly: boolean
           servico_id: string | null
           situacao: Database["public"]["Enums"]["situacao_pagamento"]
@@ -691,6 +692,7 @@ export type Database = {
           loja_id?: string | null
           modalidade_pagamento?: Database["public"]["Enums"]["modalidade_pagamento"]
           observacao?: string | null
+          onfly_pago_por?: string | null
           pago_onfly?: boolean
           servico_id?: string | null
           situacao?: Database["public"]["Enums"]["situacao_pagamento"]
@@ -713,6 +715,7 @@ export type Database = {
           loja_id?: string | null
           modalidade_pagamento?: Database["public"]["Enums"]["modalidade_pagamento"]
           observacao?: string | null
+          onfly_pago_por?: string | null
           pago_onfly?: boolean
           servico_id?: string | null
           situacao?: Database["public"]["Enums"]["situacao_pagamento"]
@@ -1171,6 +1174,7 @@ export type Database = {
           loja_nome: string | null
           modalidade_pagamento: Database["public"]["Enums"]["modalidade_pagamento"] | null
           observacao: string | null
+          onfly_pago_por: string | null
           pago_onfly: boolean | null
           servico_descricao: string | null
           servico_fornecedor: string | null

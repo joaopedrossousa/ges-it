@@ -35,6 +35,7 @@ import {
 } from "@/lib/financeiro-evolucao";
 import { buscarLancamentosEvolucao } from "@/lib/financeiro-servidor";
 import { formatarMoeda } from "@/lib/format";
+import { nomesDeUsuarios, type AutorExibicao } from "@/lib/usuarios-servidor";
 import { TIPOS_DESPESA, type SituacaoPagamento, type TipoDespesa, type VwLancamentoRow } from "@/lib/types";
 
 import {
@@ -57,7 +58,7 @@ import { ErroRelatorio, type Coluna, type Linha, type Relatorio, type ResumoValo
 // ===========================================================================
 
 const SELECT =
-  "id, competencia, tipo, fornecedor, descricao, servico_identificador, loja_nome, vencimento, valor, situacao, situacao_vencimento, dias_para_vencer, data_pagamento, id_aprovacao, aprovacao_ok, observacao, modalidade_pagamento, pago_onfly";
+  "id, competencia, tipo, fornecedor, descricao, servico_identificador, loja_nome, vencimento, valor, situacao, situacao_vencimento, dias_para_vencer, data_pagamento, id_aprovacao, aprovacao_ok, observacao, modalidade_pagamento, pago_onfly, onfly_pago_por";
 
 type LinhaLancamento = Pick<
   VwLancamentoRow,
@@ -79,6 +80,7 @@ type LinhaLancamento = Pick<
   | "observacao"
   | "modalidade_pagamento"
   | "pago_onfly"
+  | "onfly_pago_por"
 >;
 
 const tipoSchema = z.enum(TIPOS_DESPESA);
@@ -103,8 +105,25 @@ function periodoDeMeses(params: URLSearchParams, agora: Date) {
 const textoPeriodo = (de: string, ate: string) =>
   de === ate ? formatarMes(de) : `${formatarMes(de)} a ${formatarMes(ate)}`;
 
-/** Linha comum dos relatórios de lançamentos. `_valor` e `_situacao` só servem às somas. */
-function linhaDoLancamento(l: LinhaLancamento): Linha {
+/** "Nome (e-mail)" de quem pagou pela Onfly, por id (vazio sem Onfly). */
+async function pagadoresOnfly(supabase: Supabase, dados: LinhaLancamento[]) {
+  return nomesDeUsuarios(
+    supabase,
+    dados.map((l) => (l.pago_onfly ? l.onfly_pago_por : null)),
+  );
+}
+
+const textoPagador = (a: AutorExibicao | undefined) =>
+  a ? (a.email ? `${a.nome} (${a.email})` : a.nome) : "Usuário removido";
+
+/**
+ * Linha comum dos relatórios de lançamentos. `_valor` e `_situacao` só servem
+ * às somas. `pagadores`: quem pagou pela Onfly (coluna "Pago por (Onfly)").
+ */
+function linhaDoLancamento(
+  l: LinhaLancamento,
+  pagadores?: Map<string, AutorExibicao>,
+): Linha {
   const sv = paraSituacaoVencimento(l.situacao_vencimento);
   return {
     competencia: l.competencia ? formatarCompetenciaCurta(l.competencia) : null,
@@ -117,6 +136,10 @@ function linhaDoLancamento(l: LinhaLancamento): Linha {
     }),
     filial: l.loja_nome ?? "Geral",
     modalidade: rotuloModalidade(l.modalidade_pagamento, l.pago_onfly),
+    onfly_pago_por:
+      l.pago_onfly && l.onfly_pago_por && pagadores
+        ? textoPagador(pagadores.get(l.onfly_pago_por))
+        : null,
     vencimento: dataSemHora(l.vencimento),
     valor: l.valor,
     situacao: l.situacao ? SITUACAO_PAGAMENTO_LABEL[l.situacao] : null,
@@ -187,6 +210,7 @@ const COL = {
   nome: { chave: "nome", titulo: "Fornecedor / Descrição", peso: 2.2 },
   filial: { chave: "filial", titulo: "Filial", peso: 1.1 },
   modalidade: { chave: "modalidade", titulo: "Modalidade", peso: 0.9 },
+  onfly_pago_por: { chave: "onfly_pago_por", titulo: "Pago por (Onfly)", peso: 1.3 },
   vencimento: { chave: "vencimento", titulo: "Vencimento", tipo: "data", peso: 0.8 },
   valor: { chave: "valor", titulo: "Valor", tipo: "moeda", peso: 0.9 },
   situacao: { chave: "situacao", titulo: "Situação", peso: 1.1 },
@@ -225,7 +249,8 @@ const controleMensal: Gerador = async (supabase, params, agora) => {
     return q;
   });
 
-  const linhas = dados.map(linhaDoLancamento);
+  const pagadores = await pagadoresOnfly(supabase, dados);
+  const linhas = dados.map((l) => linhaDoLancamento(l, pagadores));
   const r = resumirLancamentos(dados); // dos dados brutos: as linhas não trazem a situação do vencimento
 
   return {
@@ -257,6 +282,7 @@ const controleMensal: Gerador = async (supabase, params, agora) => {
       COL.situacao,
       COL.situacao_vencimento,
       COL.pagamento,
+      COL.onfly_pago_por,
       COL.id_aprovacao,
       COL.aprovacao,
       COL.observacao,
@@ -325,6 +351,8 @@ const despesasPeriodo: Gerador = async (supabase, params, agora) => {
     return q;
   });
 
+  const pagadores = await pagadoresOnfly(supabase, dados);
+
   return {
     slug: `despesas-${de}-a-${ate}`,
     titulo: "Despesas por Período",
@@ -346,9 +374,10 @@ const despesasPeriodo: Gerador = async (supabase, params, agora) => {
       COL.valor,
       COL.situacao,
       COL.pagamento,
+      COL.onfly_pago_por,
       COL.id_aprovacao,
     ],
-    linhas: dados.map(linhaDoLancamento),
+    linhas: dados.map((l) => linhaDoLancamento(l, pagadores)),
     agruparPor: "mes",
     resumo: RESUMO_POR_TIPO,
     vazio: "Nenhuma despesa no período com esses filtros.",

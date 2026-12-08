@@ -178,6 +178,7 @@ const CAMPOS: Record<TabelaAuditoria, Record<string, string>> = {
     // Migration 032
     modalidade_pagamento: "Modalidade de pagamento",
     pago_onfly: "Pago via Onfly",
+    onfly_pago_por: "Pago por (Onfly)",
     vencimento: "Vencimento",
     valor: "Valor",
     situacao: "Situação",
@@ -323,7 +324,7 @@ export function formatarValorAuditoria(
   if (campo === "vinculo_id") return nomes.vinculos.get(s) ?? "Vínculo não encontrado";
   if (campo === "momento" && ehMomentoImagem(s)) return MOMENTO_IMAGEM_LABEL[s];
   if (campo === "coluna_id") return nomes.colunasKanban.get(s) ?? "Coluna não encontrada";
-  if (campo === "responsavel_id" || campo === "urgente_por") {
+  if (campo === "responsavel_id" || campo === "urgente_por" || campo === "onfly_pago_por") {
     return nomes.usuarios.get(s) ?? "Usuário removido";
   }
   if (campo === "atividade_id") return nomes.atividades.get(s) ?? "Atividade não encontrada";
