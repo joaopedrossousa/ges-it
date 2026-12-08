@@ -24,6 +24,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useMenuRecolhido } from "@/hooks/use-menu-recolhido";
+
 type Item = {
   href: string;
   label: string;
@@ -111,40 +114,33 @@ function grupoDaRota(pathname: string | null) {
   return GRUPOS.find((g) => g.itens.some((i) => isActive(pathname, i)))?.id;
 }
 
-type Orientation = "vertical" | "horizontal";
+/**
+ * "lateral": o menu do <aside> do desktop, que pode estar recolhido (só
+ * ícones, com dicas). "gaveta": a gaveta do celular, sempre expandida.
+ */
+type Local = "lateral" | "gaveta";
 
 /**
  * Em rotas dinâmicas o pathname só existe em tempo de execução; o fallback
  * (menu sem item destacado) entra no shell estático pré-renderizado.
  */
-export function NavLinks({ orientation = "vertical" }: { orientation?: Orientation }) {
+export function NavLinks({ local = "gaveta" }: { local?: Local }) {
   return (
-    <Suspense fallback={<Links orientation={orientation} pathname={null} />}>
-      <LinksComDestaque orientation={orientation} />
+    <Suspense fallback={<MenuAgrupado local={local} pathname={null} />}>
+      <LinksComDestaque local={local} />
     </Suspense>
   );
 }
 
-function LinksComDestaque({ orientation }: { orientation: Orientation }) {
-  return <Links orientation={orientation} pathname={usePathname()} />;
+function LinksComDestaque({ local }: { local: Local }) {
+  return <MenuAgrupado local={local} pathname={usePathname()} />;
 }
 
-function Links({ orientation, pathname }: { orientation: Orientation; pathname: string | null }) {
-  // No celular (faixa horizontal) não há grupos: todos os links em sequência.
-  if (orientation === "horizontal") {
-    return (
-      <nav aria-label="Menu principal" className="flex flex-row gap-1 overflow-x-auto">
-        {[INICIO, ...GRUPOS.flatMap((g) => g.itens)].map((item) => (
-          <LinkItem key={item.href} item={item} pathname={pathname} />
-        ))}
-      </nav>
-    );
-  }
-  return <MenuAgrupado pathname={pathname} />;
-}
-
-function MenuAgrupado({ pathname }: { pathname: string | null }) {
+function MenuAgrupado({ local, pathname }: { local: Local; pathname: string | null }) {
   usePrecarregarMenu();
+  const recolhido = useMenuRecolhido();
+  // Dicas só no menu lateral recolhido (na gaveta o texto está à vista).
+  const dicas = local === "lateral" && recolhido;
   const atual = grupoDaRota(pathname);
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set(atual ? [atual] : []));
   // Ao navegar para outro grupo, ele abre sozinho (os demais ficam como estão).
@@ -164,19 +160,21 @@ function MenuAgrupado({ pathname }: { pathname: string | null }) {
 
   return (
     <nav aria-label="Menu principal" className="flex flex-col gap-3">
-      <LinkItem item={INICIO} pathname={pathname} />
+      <LinkItem item={INICIO} pathname={pathname} dica={dicas} />
       {GRUPOS.map((g) => {
         const aberto = abertos.has(g.id);
-        const listaId = `menu-grupo-${g.id}`;
+        const listaId = `menu-grupo-${local}-${g.id}`;
         return (
           <div key={g.id} className="flex flex-col gap-1">
+            {/* Recolhido: no lugar do título do grupo, um divisor; todos os itens à vista. */}
+            <div aria-hidden className="mx-1 hidden h-px bg-sidebar-border menu-recolhido:block" />
             <button
               type="button"
               onClick={() => alternar(g.id)}
               aria-expanded={aberto}
               aria-controls={listaId}
               className={cn(
-                "flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-semibold transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                "flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 menu-recolhido:hidden text-left text-xs font-semibold transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                 atual === g.id ? "text-foreground" : "text-muted-foreground",
               )}
             >
@@ -186,9 +184,13 @@ function MenuAgrupado({ pathname }: { pathname: string | null }) {
                 className={cn("size-4 shrink-0 transition-transform", !aberto && "-rotate-90")}
               />
             </button>
-            <div id={listaId} hidden={!aberto} className="flex flex-col gap-1">
+            {/* Classe em vez do atributo hidden: o menu recolhido mostra todos os itens. */}
+            <div
+              id={listaId}
+              className={cn("flex-col gap-1 menu-recolhido:flex", aberto ? "flex" : "hidden")}
+            >
               {g.itens.map((item) => (
-                <LinkItem key={item.href} item={item} pathname={pathname} />
+                <LinkItem key={item.href} item={item} pathname={pathname} dica={dicas} />
               ))}
             </div>
           </div>
@@ -198,22 +200,38 @@ function MenuAgrupado({ pathname }: { pathname: string | null }) {
   );
 }
 
-function LinkItem({ item, pathname }: { item: Item; pathname: string | null }) {
+function LinkItem({
+  item,
+  pathname,
+  dica,
+}: {
+  item: Item;
+  pathname: string | null;
+  /** Mostrar o nome numa dica ao lado (menu recolhido, só com ícones). */
+  dica: boolean;
+}) {
   const active = pathname !== null && isActive(pathname, item);
   const Icon = item.icon;
-  return (
+  const link = (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+        "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors menu-recolhido:justify-center menu-recolhido:px-0",
         active
           ? "bg-primary text-primary-foreground"
           : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
       )}
     >
-      <Icon className="size-4" />
-      {item.label}
+      <Icon aria-hidden className="size-4 shrink-0" />
+      {/* Recolhido, o nome continua para leitores de tela. */}
+      <span className="truncate menu-recolhido:sr-only">{item.label}</span>
     </Link>
+  );
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      {dica && <TooltipContent side="right">{item.label}</TooltipContent>}
+    </Tooltip>
   );
 }

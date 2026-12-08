@@ -4,10 +4,12 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { BotaoRecolherMenu, MenuCelular } from "@/components/layout/menu-lateral";
 import { NavLinks } from "@/components/layout/nav-links";
 import { RastreadorNavegacao } from "@/components/layout/rastreador-navegacao";
 import { SeletorTema } from "@/components/tema/seletor-tema";
 import { Button } from "@/components/ui/button";
+import { SCRIPT_MENU } from "@/lib/menu-lateral";
 import { obterClaims } from "@/lib/sessao";
 
 import { signOut } from "./actions";
@@ -30,7 +32,9 @@ function Marca() {
         height={24}
         className="hidden size-6 dark:block"
       />
-      <span className="font-bold tracking-tight text-brand-navy dark:text-foreground">GesIT</span>
+      <span className="font-bold tracking-tight text-brand-navy menu-recolhido:hidden dark:text-foreground">
+        GesIT
+      </span>
     </span>
   );
 }
@@ -56,21 +60,33 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-svh w-full">
       <RastreadorNavegacao />
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+      {/* Recolhe o menu antes da pintura, se for a preferência (src/lib/menu-lateral.ts). */}
+      <script dangerouslySetInnerHTML={{ __html: SCRIPT_MENU }} />
+      {/* Fixo na altura da tela: o botão de recolher fica sempre à vista. */}
+      <aside
+        data-menu-lateral
+        aria-label="Menu lateral"
+        className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 motion-reduce:transition-none md:flex menu-recolhido:w-14"
+      >
         {/* Faixa da marca no topo do menu. */}
-        <div className="h-1 bg-brand-blue" aria-hidden />
-        <div className="flex h-13 items-center justify-between gap-2 border-b border-sidebar-border px-4">
+        <div className="h-1 shrink-0 bg-brand-blue" aria-hidden />
+        <div className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4 menu-recolhido:justify-center menu-recolhido:px-0">
           <Marca />
-          <span className="text-xs text-muted-foreground">Produtécnica</span>
+          <span className="text-xs text-muted-foreground menu-recolhido:hidden">Produtécnica</span>
         </div>
-        <div className="flex-1 p-3">
-          <NavLinks />
+        <div className="flex-1 overflow-y-auto p-3 menu-recolhido:px-2">
+          <NavLinks local="lateral" />
+        </div>
+        <div className="shrink-0 border-t border-sidebar-border p-3 menu-recolhido:px-2">
+          <BotaoRecolherMenu />
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between gap-4 border-t-4 border-b border-t-brand-blue px-4 md:border-t-0">
-          <span className="md:hidden">
+          {/* Celular: o menu abre numa gaveta pelo botão ao lado da marca. */}
+          <span className="flex items-center gap-3 md:hidden">
+            <MenuCelular />
             <Marca />
           </span>
           <div className="ml-auto flex min-w-0 items-center gap-3">
@@ -86,10 +102,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             </form>
           </div>
         </header>
-
-        <div className="border-b px-2 py-2 md:hidden">
-          <NavLinks orientation="horizontal" />
-        </div>
 
         <main className="flex-1 p-4 md:p-6">{children}</main>
       </div>
