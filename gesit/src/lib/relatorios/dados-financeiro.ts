@@ -2,10 +2,12 @@ import { z } from "zod";
 
 import {
   FILTRO_AGUARDANDO_APROVACAO,
+  FILTRO_MODALIDADE_LABEL,
   REGEX_MES,
   SITUACAO_PAGAMENTO_LABEL,
   TIPO_DESPESA_LABEL,
   competenciaDoMes,
+  ehFiltroModalidade,
   formatarCompetenciaCurta,
   formatarMes,
   lerMes,
@@ -15,6 +17,7 @@ import {
   paraSituacaoVencimento,
   resumirLancamentos,
   rotuloAprovacao,
+  rotuloModalidade,
   rotuloVencimento,
   somarReais,
 } from "@/lib/financeiro";
@@ -45,7 +48,7 @@ import {
 import { ErroRelatorio, type Coluna, type Linha, type Relatorio, type ResumoValores } from "./tipos";
 
 /**
- * Relatórios da Gestão Financeira (migrations 015 e 016). Valores sempre sem
+ * Relatórios da Gestão Financeira (migrations 015, 016 e 032). Valores sempre sem
  * os cancelados nos totais. Nomes como "Fornecedor · descrição · identificador".
  */
 
@@ -54,7 +57,7 @@ import { ErroRelatorio, type Coluna, type Linha, type Relatorio, type ResumoValo
 // ===========================================================================
 
 const SELECT =
-  "id, competencia, tipo, fornecedor, descricao, servico_identificador, loja_nome, vencimento, valor, situacao, situacao_vencimento, dias_para_vencer, data_pagamento, id_aprovacao, aprovacao_ok, observacao";
+  "id, competencia, tipo, fornecedor, descricao, servico_identificador, loja_nome, vencimento, valor, situacao, situacao_vencimento, dias_para_vencer, data_pagamento, id_aprovacao, aprovacao_ok, observacao, modalidade_pagamento, pago_onfly";
 
 type LinhaLancamento = Pick<
   VwLancamentoRow,
@@ -74,6 +77,8 @@ type LinhaLancamento = Pick<
   | "id_aprovacao"
   | "aprovacao_ok"
   | "observacao"
+  | "modalidade_pagamento"
+  | "pago_onfly"
 >;
 
 const tipoSchema = z.enum(TIPOS_DESPESA);
@@ -111,6 +116,7 @@ function linhaDoLancamento(l: LinhaLancamento): Linha {
       identificador: l.servico_identificador,
     }),
     filial: l.loja_nome ?? "Geral",
+    modalidade: rotuloModalidade(l.modalidade_pagamento, l.pago_onfly),
     vencimento: dataSemHora(l.vencimento),
     valor: l.valor,
     situacao: l.situacao ? SITUACAO_PAGAMENTO_LABEL[l.situacao] : null,
@@ -123,6 +129,7 @@ function linhaDoLancamento(l: LinhaLancamento): Linha {
     _valor: l.valor,
     _situacao: l.situacao,
     _tipo: l.tipo,
+    _onfly: l.pago_onfly ? 1 : 0,
   };
 }
 
@@ -133,11 +140,12 @@ function resumirLinhas(linhas: Linha[]) {
       valor: typeof l._valor === "number" ? l._valor : 0,
       situacao: (l._situacao as SituacaoPagamento | null) ?? null,
       situacao_vencimento: null,
+      pago_onfly: l._onfly === 1,
     })),
   );
 }
 
-/** Total, Pago e Em Aberto (cancelados fora). */
+/** Total, Pago (e, se houver, a parte via Onfly) e Em Aberto (cancelados fora). */
 const RESUMO_SITUACAO: ResumoValores = {
   coluna: "valor",
   unidade: ["lançamento", "lançamentos"],
@@ -146,19 +154,25 @@ const RESUMO_SITUACAO: ResumoValores = {
     return [
       { rotulo: "Total", valor: r.total.valor },
       { rotulo: "Pago", valor: r.pago.valor },
+      ...(r.onfly.quantidade > 0 ? [{ rotulo: "Pago via Onfly", valor: r.onfly.valor }] : []),
       { rotulo: "Em Aberto", valor: r.aberto.valor },
     ];
   },
 };
 
+/** ?loja, ?tipo e ?modalidade (a_prazo, a_vista ou onfly; migration 032). */
 async function filtrosComuns(supabase: Supabase, params: URLSearchParams) {
   const lojaId = lojaDoParametro(params);
   const tipo = tipoSchema.safeParse(params.get("tipo")).data;
+  const m = params.get("modalidade");
+  const modalidade = ehFiltroModalidade(m) ? m : undefined;
   return {
     lojaId,
     tipo,
+    modalidade,
     rotulos: [
       tipo && { rotulo: "Tipo", valor: TIPO_DESPESA_LABEL[tipo] },
+      modalidade && { rotulo: "Modalidade", valor: FILTRO_MODALIDADE_LABEL[modalidade] },
       lojaId
         ? { rotulo: "Filial", valor: (await nomeDaLoja(supabase, lojaId)) ?? "" }
         : { rotulo: "Filiais", valor: "todas" },
@@ -172,6 +186,7 @@ const COL = {
   tipo: { chave: "tipo", titulo: "Tipo", peso: 1 },
   nome: { chave: "nome", titulo: "Fornecedor / Descrição", peso: 2.2 },
   filial: { chave: "filial", titulo: "Filial", peso: 1.1 },
+  modalidade: { chave: "modalidade", titulo: "Modalidade", peso: 0.9 },
   vencimento: { chave: "vencimento", titulo: "Vencimento", tipo: "data", peso: 0.8 },
   valor: { chave: "valor", titulo: "Valor", tipo: "moeda", peso: 0.9 },
   situacao: { chave: "situacao", titulo: "Situação", peso: 1.1 },
@@ -186,10 +201,10 @@ const COL = {
 // 1. Controle Mensal (igual à planilha: por tipo, com subtotais)
 // ===========================================================================
 
-/** ?mes (AAAA-MM; padrão: mês atual) e ?loja. Cancelados aparecem, fora dos totais. */
+/** ?mes (AAAA-MM; padrão: mês atual), ?loja e ?modalidade. Cancelados aparecem, fora dos totais. */
 const controleMensal: Gerador = async (supabase, params, agora) => {
   const mes = mesDoParametro(params, "mes", mesAtualEmPalmas(agora));
-  const { lojaId, rotulos } = await filtrosComuns(supabase, params);
+  const { lojaId, modalidade, rotulos } = await filtrosComuns(supabase, params);
 
   const dados = await buscarTodas<LinhaLancamento>((a, b) => {
     let q = supabase
@@ -202,6 +217,11 @@ const controleMensal: Gerador = async (supabase, params, agora) => {
       .order("id")
       .range(a, b);
     if (lojaId) q = q.eq("loja_id", lojaId);
+    if (modalidade) {
+      q = modalidade === "onfly"
+        ? q.eq("pago_onfly", true)
+        : q.eq("modalidade_pagamento", modalidade);
+    }
     return q;
   });
 
@@ -220,12 +240,18 @@ const controleMensal: Gerador = async (supabase, params, agora) => {
         rotulo: "Vencido em Aberto",
         valor: `${r.vencido.quantidade} · ${formatarMoeda(r.vencido.valor)}`,
       },
+      // À vista sem data: estão no Em Aberto, mas não no Vencido.
+      r.semVencimento.quantidade > 0 && {
+        rotulo: "À Vista sem Vencimento em Aberto",
+        valor: `${r.semVencimento.quantidade} · ${formatarMoeda(r.semVencimento.valor)}`,
+      },
       { rotulo: "Cancelados", valor: "listados, fora dos totais" },
-    ],
+    ].filter((x) => !!x),
     colunas: [
       COL.tipo,
       COL.nome,
       COL.filial,
+      COL.modalidade,
       COL.vencimento,
       COL.valor,
       COL.situacao,
@@ -269,10 +295,10 @@ const RESUMO_POR_TIPO: ResumoValores = {
   },
 };
 
-/** ?de e ?ate (AAAA-MM), ?tipo, ?loja e ?fornecedor (parte do nome). Sem os cancelados. */
+/** ?de e ?ate (AAAA-MM), ?tipo, ?loja, ?modalidade e ?fornecedor (parte do nome). Sem os cancelados. */
 const despesasPeriodo: Gerador = async (supabase, params, agora) => {
   const { de, ate } = periodoDeMeses(params, agora);
-  const { lojaId, tipo, rotulos } = await filtrosComuns(supabase, params);
+  const { lojaId, tipo, modalidade, rotulos } = await filtrosComuns(supabase, params);
   const fornecedor = limparBusca(params.get("fornecedor") ?? "").slice(0, 100);
 
   const dados = await buscarTodas<LinhaLancamento>((a, b) => {
@@ -290,6 +316,11 @@ const despesasPeriodo: Gerador = async (supabase, params, agora) => {
       .range(a, b);
     if (tipo) q = q.eq("tipo", tipo);
     if (lojaId) q = q.eq("loja_id", lojaId);
+    if (modalidade) {
+      q = modalidade === "onfly"
+        ? q.eq("pago_onfly", true)
+        : q.eq("modalidade_pagamento", modalidade);
+    }
     if (fornecedor) q = q.ilike("fornecedor", `%${fornecedor}%`);
     return q;
   });
@@ -310,6 +341,7 @@ const despesasPeriodo: Gerador = async (supabase, params, agora) => {
       COL.tipo,
       COL.nome,
       COL.filial,
+      COL.modalidade,
       COL.vencimento,
       COL.valor,
       COL.situacao,
@@ -335,7 +367,7 @@ const despesasFornecedor: Gerador = async (supabase, params, agora) => {
   const dados = await buscarTodas((a, b) => {
     let q = supabase
       .from("vw_lancamentos")
-      .select("id, fornecedor, tipo, valor, situacao")
+      .select("id, fornecedor, tipo, valor, situacao, pago_onfly")
       .gte("competencia", competenciaDoMes(de))
       .lte("competencia", competenciaDoMes(ate))
       .neq("situacao", "cancelado")
@@ -351,6 +383,8 @@ const despesasFornecedor: Gerador = async (supabase, params, agora) => {
     quantidade: number;
     total: number;
     pago: number;
+    /** Parte do pago feita via Onfly (migration 032). */
+    onfly: number;
   };
   const porFornecedor = new Map<string, Soma>();
   for (const l of dados) {
@@ -362,11 +396,13 @@ const despesasFornecedor: Gerador = async (supabase, params, agora) => {
       quantidade: 0,
       total: 0,
       pago: 0,
+      onfly: 0,
     };
     if (l.tipo) s.tipos.add(l.tipo);
     s.quantidade += 1;
     s.total = somarReais(s.total, l.valor ?? 0);
     if (l.situacao === "pago") s.pago = somarReais(s.pago, l.valor ?? 0);
+    if (l.situacao === "pago" && l.pago_onfly) s.onfly = somarReais(s.onfly, l.valor ?? 0);
     porFornecedor.set(chave, s);
   }
 
@@ -382,6 +418,7 @@ const despesasFornecedor: Gerador = async (supabase, params, agora) => {
       total: s.total,
       media: Math.round((s.total / n) * 100) / 100,
       pago: s.pago,
+      onfly: s.onfly,
       aberto: somarReais(s.total, -s.pago),
     }));
 
@@ -409,6 +446,7 @@ const despesasFornecedor: Gerador = async (supabase, params, agora) => {
       { chave: "total", titulo: "Total", tipo: "moeda", peso: 1 },
       { chave: "media", titulo: "Média Mensal", tipo: "moeda", peso: 1 },
       { chave: "pago", titulo: "Pago", tipo: "moeda", peso: 1 },
+      { chave: "onfly", titulo: "Pago via Onfly", tipo: "moeda", peso: 1 },
       { chave: "aberto", titulo: "Em Aberto", tipo: "moeda", peso: 1 },
     ],
     linhas,
@@ -419,6 +457,7 @@ const despesasFornecedor: Gerador = async (supabase, params, agora) => {
         { rotulo: "Total", valor: soma("total")(ls) },
         { rotulo: "Média Mensal", valor: soma("media")(ls) },
         { rotulo: "Pago", valor: soma("pago")(ls) },
+        { rotulo: "Pago via Onfly", valor: soma("onfly")(ls) },
         { rotulo: "Em Aberto", valor: soma("aberto")(ls) },
       ],
     },
@@ -431,11 +470,11 @@ const despesasFornecedor: Gerador = async (supabase, params, agora) => {
 // ===========================================================================
 
 /**
- * ?loja e ?tipo; de qualquer competência. Um lançamento vencido e sem
- * aprovação aparece nos dois grupos.
+ * ?loja, ?tipo e ?modalidade; de qualquer competência. Um lançamento vencido
+ * (ou à vista sem vencimento) e sem aprovação aparece nos dois grupos.
  */
 const pendencias: Gerador = async (supabase, params) => {
-  const { lojaId, tipo, rotulos } = await filtrosComuns(supabase, params);
+  const { lojaId, tipo, modalidade, rotulos } = await filtrosComuns(supabase, params);
 
   const consulta = (filtrar: (q: ReturnType<typeof base>) => ReturnType<typeof base>) =>
     buscarTodas<LinhaLancamento>((a, b) => filtrar(base()).range(a, b));
@@ -449,16 +488,28 @@ const pendencias: Gerador = async (supabase, params) => {
       .order("id");
     if (lojaId) q = q.eq("loja_id", lojaId);
     if (tipo) q = q.eq("tipo", tipo);
+    if (modalidade) {
+      q = modalidade === "onfly"
+        ? q.eq("pago_onfly", true)
+        : q.eq("modalidade_pagamento", modalidade);
+    }
     return q;
   }
 
-  const [vencidos, aguardando] = await Promise.all([
+  // À vista sem vencimento (migration 032) não é "vencido", mas também está
+  // em aberto: grupo próprio, para não sumir do relatório.
+  const [vencidos, semVencimento, aguardando] = await Promise.all([
     consulta((q) => q.eq("situacao_vencimento", "vencido")),
+    consulta((q) => q.eq("situacao_vencimento", "sem_vencimento")),
     consulta((q) => q.or(FILTRO_AGUARDANDO_APROVACAO)),
   ]);
 
   const linhas: Linha[] = [
     ...vencidos.map((l) => ({ ...linhaDoLancamento(l), pendencia: "Vencidos em Aberto" })),
+    ...semVencimento.map((l) => ({
+      ...linhaDoLancamento(l),
+      pendencia: "À Vista sem Vencimento em Aberto",
+    })),
     ...aguardando.map((l) => ({ ...linhaDoLancamento(l), pendencia: "Aguardando Aprovação" })),
   ];
 
@@ -470,6 +521,7 @@ const pendencias: Gerador = async (supabase, params) => {
     filtros: [
       ...rotulos,
       { rotulo: "Vencidos em Aberto", valor: `${vencidos.length}` },
+      { rotulo: "À Vista sem Vencimento em Aberto", valor: `${semVencimento.length}` },
       { rotulo: "Aguardando Aprovação", valor: `${aguardando.length} (Não OK, ou sem aprovação em Solicitado Compras)` },
     ],
     colunas: [
@@ -478,6 +530,7 @@ const pendencias: Gerador = async (supabase, params) => {
       COL.tipo,
       COL.nome,
       COL.filial,
+      COL.modalidade,
       COL.vencimento,
       COL.situacao_vencimento,
       COL.valor,
@@ -496,7 +549,7 @@ const pendencias: Gerador = async (supabase, params) => {
         return [{ rotulo: "Total", valor: resumirLinhas(unicos).total.valor }];
       },
     },
-    vazio: "Nenhuma pendência: nada vencido em aberto nem aguardando aprovação.",
+    vazio: "Nenhuma pendência: nada vencido ou à vista sem vencimento em aberto, nem aguardando aprovação.",
   };
 };
 

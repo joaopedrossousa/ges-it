@@ -104,6 +104,14 @@ export default function PainelFinanceiroPage({ searchParams }: PageProps<"/finan
             vazio="Nenhum lançamento vencido em aberto."
           />
         </Suspense>
+        <Suspense fallback={<TabelaCarregando colunas={5} />}>
+          <ListaVencimentos
+            titulo="À Vista sem Vencimento em Aberto"
+            descricao="De qualquer mês. Entram no Em Aberto, mas não em Vencidos nem nos avisos por data."
+            situacoes={["sem_vencimento"]}
+            vazio="Nenhum lançamento à vista sem vencimento em aberto."
+          />
+        </Suspense>
       </div>
     </div>
   );

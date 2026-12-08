@@ -70,8 +70,28 @@ export function ResumoMes({
         corIcone="text-brand-blue dark:text-primary"
         extra={comparacao}
       />
-      <Cartao rotulo="Pago" total={resumo.pago} icone={CircleCheckIcon} corIcone="text-brand-green" />
-      <Cartao rotulo="Em Aberto" total={resumo.aberto} icone={ClockIcon} corIcone="text-amber-600 dark:text-amber-400" />
+      <Cartao
+        rotulo="Pago"
+        total={resumo.pago}
+        icone={CircleCheckIcon}
+        corIcone="text-brand-green"
+        extra={
+          resumo.onfly.quantidade > 0
+            ? `${formatarMoeda(resumo.onfly.valor)} via Onfly`
+            : undefined
+        }
+      />
+      <Cartao
+        rotulo="Em Aberto"
+        total={resumo.aberto}
+        icone={ClockIcon}
+        corIcone="text-amber-600 dark:text-amber-400"
+        extra={
+          resumo.semVencimento.quantidade > 0
+            ? `${resumo.semVencimento.quantidade} sem vencimento (à vista): ${formatarMoeda(resumo.semVencimento.valor)}`
+            : undefined
+        }
+      />
       <Cartao
         rotulo="Vencido"
         total={resumo.vencido}

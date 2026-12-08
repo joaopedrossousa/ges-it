@@ -1,7 +1,9 @@
 import { hojeEmPalmas } from "@/lib/format";
 import {
+  MODALIDADES_PAGAMENTO,
   SITUACOES_PAGAMENTO,
   TIPOS_DESPESA,
+  type ModalidadePagamento,
   type SituacaoPagamento,
   type TipoDespesa,
 } from "@/lib/types";
@@ -31,12 +33,54 @@ export const SITUACAO_PAGAMENTO_LABEL: Record<SituacaoPagamento, string> = {
   cancelado: "Cancelado",
 };
 
-/** situacao_vencimento da vw_lancamentos (migration 016). */
+/** Modalidade de pagamento (migration 032). */
+export const MODALIDADE_PAGAMENTO_LABEL: Record<ModalidadePagamento, string> = {
+  a_vista: "À Vista",
+  a_prazo: "A Prazo",
+};
+
+export function ehModalidadePagamento(valor: unknown): valor is ModalidadePagamento {
+  return (MODALIDADES_PAGAMENTO as readonly unknown[]).includes(valor);
+}
+
+/** "À Vista", "À Vista · Onfly" ou "A Prazo" (tabela e relatórios). */
+export function rotuloModalidade(
+  modalidade: ModalidadePagamento | null | undefined,
+  onfly?: boolean | null,
+): string {
+  if (!modalidade) return "—";
+  const rotulo = MODALIDADE_PAGAMENTO_LABEL[modalidade];
+  return modalidade === "a_vista" && onfly ? `${rotulo} · Onfly` : rotulo;
+}
+
+/**
+ * Filtro de modalidade (?modalidade= na tela e nos relatórios): "onfly" é
+ * à vista com "Pago via Onfly".
+ */
+export const FILTROS_MODALIDADE = ["a_prazo", "a_vista", "onfly"] as const;
+export type FiltroModalidade = (typeof FILTROS_MODALIDADE)[number];
+
+export const FILTRO_MODALIDADE_LABEL: Record<FiltroModalidade, string> = {
+  a_prazo: "A Prazo",
+  a_vista: "À Vista (com e sem Onfly)",
+  onfly: "À Vista via Onfly",
+};
+
+export function ehFiltroModalidade(valor: unknown): valor is FiltroModalidade {
+  return (FILTROS_MODALIDADE as readonly unknown[]).includes(valor);
+}
+
+/**
+ * situacao_vencimento da vw_lancamentos (migrations 016 e 032).
+ * "sem_vencimento": em aberto e sem data (só à vista); não é vencido nem
+ * a vencer, mas continua nos totais "Em Aberto".
+ */
 export const SITUACOES_VENCIMENTO = [
   "vencido",
   "hoje",
   "proximo",
   "a_vencer",
+  "sem_vencimento",
   "pago",
   "cancelado",
 ] as const;
@@ -48,6 +92,7 @@ export const SITUACAO_VENCIMENTO_LABEL: Record<SituacaoVencimento, string> = {
   hoje: "Vence Hoje",
   proximo: "Vence em 1 a 5 Dias",
   a_vencer: "A Vencer",
+  sem_vencimento: "Sem Vencimento",
   pago: "Pago",
   cancelado: "Cancelado",
 };
@@ -197,6 +242,10 @@ export type ResumoLancamentos = {
   aberto: Total;
   /** Em aberto com vencimento já passado. */
   vencido: Total;
+  /** Em aberto sem vencimento (à vista, migration 032): fica em "aberto", nunca em "vencido". */
+  semVencimento: Total;
+  /** Pagos (situação "pago") via Onfly: parte de `pago`. */
+  onfly: Total;
   /** Ver aguardandoAprovacao. */
   aguardando: Total;
 };
@@ -206,6 +255,7 @@ type LinhaResumo = {
   situacao: SituacaoPagamento | null;
   situacao_vencimento: string | null;
   aprovacao_ok?: boolean | null;
+  pago_onfly?: boolean | null;
 };
 
 /**
@@ -244,6 +294,8 @@ export function resumirLancamentos(linhas: readonly LinhaResumo[]): ResumoLancam
     pago: zero(),
     aberto: zero(),
     vencido: zero(),
+    semVencimento: zero(),
+    onfly: zero(),
     aguardando: zero(),
   };
   for (const l of linhas) {
@@ -252,9 +304,11 @@ export function resumirLancamentos(linhas: readonly LinhaResumo[]): ResumoLancam
     somar(r.total, valor);
     if (l.situacao === "pago") {
       somar(r.pago, valor);
+      if (l.pago_onfly) somar(r.onfly, valor);
     } else {
       somar(r.aberto, valor);
       if (l.situacao_vencimento === "vencido") somar(r.vencido, valor);
+      if (l.situacao_vencimento === "sem_vencimento") somar(r.semVencimento, valor);
     }
     if (aguardandoAprovacao(l)) somar(r.aguardando, valor);
   }

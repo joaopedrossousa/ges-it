@@ -28,6 +28,7 @@ import {
   nomeFinanceiro,
   resumirLancamentos,
   rotuloAprovacao,
+  rotuloModalidade,
   somarValores,
 } from "@/lib/financeiro";
 import {
@@ -52,7 +53,7 @@ export const metadata: Metadata = { title: "Lançamentos" };
 
 type SearchParams = PageProps<"/financeiro/lancamentos">["searchParams"];
 
-const COLUNAS = 12;
+const COLUNAS = 13;
 
 export default function LancamentosPage({ searchParams }: PageProps<"/financeiro/lancamentos">) {
   return (
@@ -131,7 +132,8 @@ function paraEdicao(
     !l.competencia ||
     !l.tipo ||
     !l.fornecedor ||
-    !l.vencimento ||
+    // Vencimento nulo é válido à vista (migration 032).
+    (!l.vencimento && l.modalidade_pagamento !== "a_vista") ||
     l.valor === null ||
     !l.situacao
   ) {
@@ -145,6 +147,8 @@ function paraEdicao(
     fornecedor: l.fornecedor,
     descricao: l.descricao,
     loja_id: l.loja_id,
+    modalidade_pagamento: l.modalidade_pagamento ?? "a_prazo",
+    pago_onfly: l.pago_onfly ?? false,
     vencimento: l.vencimento,
     valor: l.valor,
     situacao: l.situacao,
@@ -184,6 +188,7 @@ async function Conteudo({ searchParams }: { searchParams: SearchParams }) {
     filtros.tipo ||
       filtros.situacao ||
       filtros.vencimento ||
+      filtros.modalidade ||
       filtros.lojaId ||
       filtros.busca ||
       filtros.fornecedor ||
@@ -229,6 +234,7 @@ async function Conteudo({ searchParams }: { searchParams: SearchParams }) {
                   tipo: filtros.tipo,
                   situacao: filtros.situacao,
                   venc: filtros.vencimento,
+                  modalidade: filtros.modalidade,
                   loja: filtros.lojaId,
                   q: filtros.busca,
                 }).filter((par): par is [string, string] => Boolean(par[1])),
@@ -248,6 +254,7 @@ async function Conteudo({ searchParams }: { searchParams: SearchParams }) {
               <TableHead>Tipo</TableHead>
               <TableHead>Fornecedor / Descrição</TableHead>
               <TableHead>Filial</TableHead>
+              <TableHead>Modalidade</TableHead>
               <TableHead>Vencimento</TableHead>
               <TableHead className="text-right">Valor</TableHead>
               <TableHead>Situação</TableHead>
@@ -297,6 +304,9 @@ async function Conteudo({ searchParams }: { searchParams: SearchParams }) {
                         />
                       </TableCell>
                       <TableCell>{l.loja_nome ?? "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {rotuloModalidade(l.modalidade_pagamento, l.pago_onfly)}
+                      </TableCell>
                       <TableCell className="tabular-nums">
                         {l.vencimento ? formatarDataISO(l.vencimento) : "—"}
                       </TableCell>
@@ -377,13 +387,13 @@ async function Conteudo({ searchParams }: { searchParams: SearchParams }) {
                   );
                 })}
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
-                  <TableCell colSpan={4} className="text-right text-sm font-medium">
+                  <TableCell colSpan={5} className="text-right text-sm font-medium">
                     Subtotal {TIPO_DESPESA_LABEL[tipo]}
                   </TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">
                     {formatarMoeda(somarValores(linhas))}
                   </TableCell>
-                  <TableCell colSpan={COLUNAS - 5} />
+                  <TableCell colSpan={COLUNAS - 6} />
                 </TableRow>
               </Fragment>
             ))}
@@ -391,13 +401,13 @@ async function Conteudo({ searchParams }: { searchParams: SearchParams }) {
           {grupos.length > 0 && (
             <TableFooter>
               <TableRow>
-                <TableCell colSpan={4} className="text-right font-semibold">
+                <TableCell colSpan={5} className="text-right font-semibold">
                   Total
                 </TableCell>
                 <TableCell className="text-right font-semibold tabular-nums">
                   {formatarMoeda(somarValores(data))}
                 </TableCell>
-                <TableCell colSpan={COLUNAS - 5} />
+                <TableCell colSpan={COLUNAS - 6} />
               </TableRow>
             </TableFooter>
           )}

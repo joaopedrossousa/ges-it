@@ -13,6 +13,7 @@ import { CampoFilial } from "@/components/financeiro/campo-filial";
 import { LinkAnexoLancamento } from "@/components/link-anexo-lancamento";
 import { MensagemErro } from "@/components/mensagem-erro";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -35,9 +36,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { ANEXO_ACCEPT, enviarAnexo, validarArquivoAnexo } from "@/lib/anexos";
 import { executarAcao } from "@/lib/executar-acao";
 import {
+  MODALIDADE_PAGAMENTO_LABEL,
   SITUACAO_PAGAMENTO_LABEL,
   TIPO_DESPESA_LABEL,
   competenciaDoMes,
+  ehModalidadePagamento,
   ehSituacaoPagamento,
   ehTipoDespesa,
   formatarMes,
@@ -49,8 +52,10 @@ import type { ServicoFinanceiroOpcao } from "@/lib/financeiro-servidor";
 import { formatarDataHora, hojeEmPalmas } from "@/lib/format";
 import type { LojaOpcao } from "@/lib/lojas";
 import {
+  MODALIDADES_PAGAMENTO,
   SITUACOES_PAGAMENTO,
   TIPOS_DESPESA,
+  type ModalidadePagamento,
   type SituacaoPagamento,
   type TipoDespesa,
 } from "@/lib/types";
@@ -71,7 +76,10 @@ export type LancamentoEditavel = {
   fornecedor: string;
   descricao: string | null;
   loja_id: string | null;
-  vencimento: string;
+  modalidade_pagamento: ModalidadePagamento;
+  pago_onfly: boolean;
+  /** Nulo só à vista (migration 032). */
+  vencimento: string | null;
   valor: number;
   situacao: SituacaoPagamento;
   data_pagamento: string | null;
@@ -106,6 +114,8 @@ const CAMPOS = [
   "fornecedor",
   "descricao",
   "loja_id",
+  "modalidade_pagamento",
+  "pago_onfly",
   "vencimento",
   "valor",
   "situacao",
@@ -207,6 +217,8 @@ function FormLancamento({
       fornecedor: lancamento?.fornecedor ?? "",
       descricao: lancamento?.descricao ?? "",
       loja_id: lancamento?.loja_id ?? "",
+      modalidade_pagamento: lancamento?.modalidade_pagamento ?? "a_prazo",
+      pago_onfly: lancamento?.pago_onfly ?? false,
       vencimento: lancamento?.vencimento ?? "",
       valor: valorParaCampo(lancamento?.valor),
       situacao: lancamento?.situacao ?? "solicitado_compras",
@@ -241,6 +253,8 @@ function FormLancamento({
   const competencia = useWatch({ control, name: "competencia" });
   const mesesOpcoes = mesesAoRedor(competencia.slice(0, 7));
   const situacao = useWatch({ control, name: "situacao" });
+  const modalidade = useWatch({ control, name: "modalidade_pagamento" });
+  const aVista = modalidade === "a_vista";
 
   const opcoes = { shouldValidate: false, shouldDirty: true } as const;
 
@@ -464,7 +478,82 @@ function FormLancamento({
         </div>
 
         <div className="grid gap-2">
-          <Label htmlFor="lanc-vencimento">Vencimento</Label>
+          <Label htmlFor="lanc-modalidade">Modalidade de pagamento</Label>
+          <Controller
+            control={control}
+            name="modalidade_pagamento"
+            render={({ field }) => (
+              <Select
+                value={field.value ?? "a_prazo"}
+                onValueChange={(v) => {
+                  if (!ehModalidadePagamento(v)) return;
+                  field.onChange(v);
+                  // Onfly só à vista; a prazo volta a exigir o vencimento.
+                  if (v !== "a_vista") setValue("pago_onfly", false, opcoes);
+                }}
+                disabled={isPending}
+              >
+                <SelectTrigger
+                  id="lanc-modalidade"
+                  ref={field.ref}
+                  className="w-full"
+                  aria-invalid={Boolean(erro("modalidade_pagamento"))}
+                  aria-describedby={descrito("modalidade", erro("modalidade_pagamento"))}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MODALIDADES_PAGAMENTO.map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {MODALIDADE_PAGAMENTO_LABEL[m]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+          <MensagemErro id="lanc-modalidade-erro" mensagem={erro("modalidade_pagamento")} />
+        </div>
+
+        <div className="grid gap-1 sm:col-span-2">
+          <Controller
+            control={control}
+            name="pago_onfly"
+            render={({ field }) => (
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="lanc-onfly"
+                  ref={field.ref}
+                  checked={aVista && field.value === true}
+                  onCheckedChange={(v) => field.onChange(v === true)}
+                  onBlur={field.onBlur}
+                  disabled={isPending || !aVista}
+                  aria-invalid={Boolean(erro("pago_onfly"))}
+                  aria-describedby={
+                    erro("pago_onfly") ? "lanc-onfly-erro lanc-onfly-ajuda" : "lanc-onfly-ajuda"
+                  }
+                />
+                <Label
+                  htmlFor="lanc-onfly"
+                  className={aVista ? undefined : "text-muted-foreground"}
+                >
+                  Pago via Onfly
+                </Label>
+              </div>
+            )}
+          />
+          <p id="lanc-onfly-ajuda" className="text-xs text-muted-foreground">
+            {aVista
+              ? "Marque se o pagamento foi feito pela Onfly."
+              : "Disponível só para lançamentos à vista."}
+          </p>
+          <MensagemErro id="lanc-onfly-erro" mensagem={erro("pago_onfly")} />
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor="lanc-vencimento">
+            {aVista ? "Vencimento (opcional)" : "Vencimento"}
+          </Label>
           <Controller
             control={control}
             name="vencimento"
@@ -480,7 +569,7 @@ function FormLancamento({
                 }}
                 onBlur={field.onBlur}
                 emitirInvalido
-                required
+                required={!aVista}
                 invalid={Boolean(erro("vencimento"))}
                 descritoPor={descrito("vencimento", erro("vencimento"))}
                 disabled={isPending}

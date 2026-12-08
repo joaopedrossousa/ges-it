@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/select";
 import { TODOS, useFiltrosUrl } from "@/hooks/use-filtros-url";
 import {
+  FILTROS_MODALIDADE,
+  FILTRO_MODALIDADE_LABEL,
   SITUACAO_PAGAMENTO_LABEL,
   SITUACAO_VENCIMENTO_LABEL,
   SITUACOES_VENCIMENTO,
@@ -36,7 +38,7 @@ export function FiltrosLancamentos({ lojas, mesAtual }: { lojas: LojaOpcao[]; me
           onBuscar={(q) => atualizar("q", q)}
         />
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 lg:flex">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-5 lg:flex">
           <Select value={valor("tipo")} onValueChange={(v) => atualizar("tipo", v)}>
             <SelectTrigger className="w-full lg:w-48" aria-label="Filtrar por tipo">
               <SelectValue />
@@ -77,6 +79,23 @@ export function FiltrosLancamentos({ lojas, mesAtual }: { lojas: LojaOpcao[]; me
               {SITUACOES_VENCIMENTO.map((s) => (
                 <SelectItem key={s} value={s}>
                   {SITUACAO_VENCIMENTO_LABEL[s]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={valor("modalidade")} onValueChange={(v) => atualizar("modalidade", v)}>
+            <SelectTrigger
+              className="w-full lg:w-52"
+              aria-label="Filtrar por modalidade de pagamento"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODOS}>Modalidade: todas</SelectItem>
+              {FILTROS_MODALIDADE.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {FILTRO_MODALIDADE_LABEL[m]}
                 </SelectItem>
               ))}
             </SelectContent>

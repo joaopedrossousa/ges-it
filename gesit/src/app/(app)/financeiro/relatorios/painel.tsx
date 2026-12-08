@@ -22,7 +22,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TODOS } from "@/hooks/use-filtros-url";
-import { TIPO_DESPESA_LABEL, formatarMes, mesesAoRedor } from "@/lib/financeiro";
+import {
+  FILTROS_MODALIDADE,
+  FILTRO_MODALIDADE_LABEL,
+  TIPO_DESPESA_LABEL,
+  formatarMes,
+  mesesAoRedor,
+} from "@/lib/financeiro";
 import type { LojaOpcao } from "@/lib/lojas";
 import { opcoesLojas } from "@/lib/opcoes-lojas";
 import { TIPOS_DESPESA } from "@/lib/types";
@@ -131,6 +137,36 @@ function SelectTipo({ id, valor, onChange }: { id: string; valor: string; onChan
   );
 }
 
+/** À vista, a prazo ou à vista via Onfly (migration 032). */
+function SelectModalidade({
+  id,
+  valor,
+  onChange,
+}: {
+  id: string;
+  valor: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>Modalidade de pagamento</Label>
+      <Select value={valor} onValueChange={onChange}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={TODOS}>Todas as modalidades</SelectItem>
+          {FILTROS_MODALIDADE.map((m) => (
+            <SelectItem key={m} value={m}>
+              {FILTRO_MODALIDADE_LABEL[m]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function SelectFilial({
   id,
   lojas,
@@ -161,6 +197,7 @@ function ControleMensal({ lojas, mesAtual }: Props) {
   const id = useId();
   const [mes, setMes] = useState(mesAtual);
   const [loja, setLoja] = useState(TODOS);
+  const [modalidade, setModalidade] = useState(TODOS);
 
   return (
     <CartaoRelatorio
@@ -170,12 +207,13 @@ function ControleMensal({ lojas, mesAtual }: Props) {
       rodape={
         <ExportarBotoes
           relatorio="financeiro-controle-mensal"
-          params={{ mes, loja: filtro(loja) }}
+          params={{ mes, loja: filtro(loja), modalidade: filtro(modalidade) }}
         />
       }
     >
       <SelectMes id={`${id}-mes`} rotulo="Competência" mesAtual={mesAtual} valor={mes} onChange={setMes} />
       <SelectFilial id={`${id}-loja`} lojas={lojas} valor={loja} onChange={setLoja} />
+      <SelectModalidade id={`${id}-modalidade`} valor={modalidade} onChange={setModalidade} />
       <p className="text-xs text-muted-foreground">Cancelados aparecem na lista, fora dos totais.</p>
     </CartaoRelatorio>
   );
@@ -186,6 +224,7 @@ function DespesasPeriodo({ lojas, mesAtual }: Props) {
   const periodo = usePeriodo(mesAtual);
   const [tipo, setTipo] = useState(TODOS);
   const [loja, setLoja] = useState(TODOS);
+  const [modalidade, setModalidade] = useState(TODOS);
   const [fornecedor, setFornecedor] = useState("");
 
   return (
@@ -201,6 +240,7 @@ function DespesasPeriodo({ lojas, mesAtual }: Props) {
             ate: periodo.ate,
             tipo: filtro(tipo),
             loja: filtro(loja),
+            modalidade: filtro(modalidade),
             fornecedor: fornecedor.trim() || undefined,
           }}
           desabilitado={Boolean(periodo.erro)}
@@ -210,6 +250,7 @@ function DespesasPeriodo({ lojas, mesAtual }: Props) {
       <CamposPeriodo id={id} mesAtual={mesAtual} periodo={periodo} />
       <SelectTipo id={`${id}-tipo`} valor={tipo} onChange={setTipo} />
       <SelectFilial id={`${id}-loja`} lojas={lojas} valor={loja} onChange={setLoja} />
+      <SelectModalidade id={`${id}-modalidade`} valor={modalidade} onChange={setModalidade} />
       <div className="grid gap-2">
         <Label htmlFor={`${id}-fornecedor`}>Fornecedor (opcional)</Label>
         <Input
@@ -234,7 +275,7 @@ function DespesasFornecedor({ mesAtual }: { mesAtual: string }) {
     <CartaoRelatorio
       icone={ReceiptTextIcon}
       titulo="Despesas por Fornecedor"
-      descricao="Soma por fornecedor no período, com média mensal, quantidade de lançamentos, pago e em aberto."
+      descricao="Soma por fornecedor no período, com média mensal, quantidade de lançamentos, pago (e quanto via Onfly) e em aberto."
       rodape={
         <ExportarBotoes
           relatorio="financeiro-despesas-fornecedor"
@@ -256,21 +297,23 @@ function Pendencias({ lojas }: { lojas: LojaOpcao[] }) {
   const id = useId();
   const [loja, setLoja] = useState(TODOS);
   const [tipo, setTipo] = useState(TODOS);
+  const [modalidade, setModalidade] = useState(TODOS);
 
   return (
     <CartaoRelatorio
       icone={TriangleAlertIcon}
       titulo="Pendências"
-      descricao="Vencidos em aberto e lançamentos aguardando aprovação, de qualquer competência."
+      descricao="Vencidos em aberto, à vista sem vencimento em aberto e lançamentos aguardando aprovação, de qualquer competência."
       rodape={
         <ExportarBotoes
           relatorio="financeiro-pendencias"
-          params={{ loja: filtro(loja), tipo: filtro(tipo) }}
+          params={{ loja: filtro(loja), tipo: filtro(tipo), modalidade: filtro(modalidade) }}
         />
       }
     >
       <SelectFilial id={`${id}-loja`} lojas={lojas} valor={loja} onChange={setLoja} />
       <SelectTipo id={`${id}-tipo`} valor={tipo} onChange={setTipo} />
+      <SelectModalidade id={`${id}-modalidade`} valor={modalidade} onChange={setModalidade} />
       <p className="text-xs text-muted-foreground">
         Aguardando aprovação: aprovação Não OK ou, sem aprovação informada, na situação Solicitado
         Compras.

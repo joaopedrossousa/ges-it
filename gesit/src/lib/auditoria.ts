@@ -1,8 +1,10 @@
 import { COR_LABEL, PRIORIDADE_LABEL } from "@/lib/atividades";
 import type { Json } from "@/lib/database.types";
 import {
+  MODALIDADE_PAGAMENTO_LABEL,
   SITUACAO_PAGAMENTO_LABEL,
   TIPO_DESPESA_LABEL,
+  ehModalidadePagamento,
   ehSituacaoPagamento,
   ehTipoDespesa,
   formatarCompetenciaCurta,
@@ -173,6 +175,9 @@ const CAMPOS: Record<TabelaAuditoria, Record<string, string>> = {
     fornecedor: "Fornecedor",
     descricao: "Descrição",
     loja_id: "Filial",
+    // Migration 032
+    modalidade_pagamento: "Modalidade de pagamento",
+    pago_onfly: "Pago via Onfly",
     vencimento: "Vencimento",
     valor: "Valor",
     situacao: "Situação",
@@ -244,7 +249,7 @@ const CAMPOS_OCULTOS = new Set([
  * Flags que nascem falsas e não dizem nada na inclusão ("Removido: Não",
  * "Arquivada: Não"): só aparecem quando mudam ou nascem verdadeiras.
  */
-const FLAGS_OCULTAS_NA_INCLUSAO = new Set(["removido", "removida", "arquivada", "urgente"]);
+const FLAGS_OCULTAS_NA_INCLUSAO = new Set(["removido", "removida", "arquivada", "urgente", "pago_onfly"]);
 
 /** Caminhos de arquivo: mostrados como "arquivo anexado/substituído". */
 const CAMPOS_ARQUIVO = new Set(["termo_path", "nota_fiscal_path", "anexo_path", "path"]);
@@ -333,6 +338,7 @@ export function formatarValorAuditoria(
   if (campo === "tipo" && tabela === "servicos") return TIPO_SERVICO_LABEL[s as TipoServico] ?? s;
   if (campo === "tipo" && ehTipoDespesa(s)) return TIPO_DESPESA_LABEL[s];
   if (campo === "situacao" && ehSituacaoPagamento(s)) return SITUACAO_PAGAMENTO_LABEL[s];
+  if (campo === "modalidade_pagamento" && ehModalidadePagamento(s)) return MODALIDADE_PAGAMENTO_LABEL[s];
   if (campo === "competencia") return formatarCompetenciaCurta(s);
   if (campo === "imei1" || campo === "imei2") return formatarIMEI(s);
   if (campo === "numero_linha") return formatarLinha(s);

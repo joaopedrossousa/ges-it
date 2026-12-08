@@ -39,6 +39,8 @@ const CORES_VENCIMENTO: Record<SituacaoVencimento, string> = {
   hoje: LARANJA,
   proximo: AMBAR,
   a_vencer: VERDE,
+  // À vista em aberto sem data (migration 032): não é vencido nem a vencer.
+  sem_vencimento: AZUL,
   pago: CINZA,
   cancelado: CINZA,
 };

@@ -66,6 +66,11 @@ export async function buscarLancamentosDoMes(f: FiltrosLancamentos) {
   if (f.tipo) q = q.eq("tipo", f.tipo);
   if (f.situacao) q = q.eq("situacao", f.situacao);
   if (f.vencimento) q = q.eq("situacao_vencimento", f.vencimento);
+  if (f.modalidade) {
+    q = f.modalidade === "onfly"
+      ? q.eq("pago_onfly", true)
+      : q.eq("modalidade_pagamento", f.modalidade);
+  }
   if (f.lojaId) q = q.eq("loja_id", f.lojaId);
   // Vindos do Painel (Evolução por Fornecedor): fornecedor exato (sem
   // diferenciar maiúsculas) e serviço do catálogo ("avulso" = sem serviço).
@@ -96,7 +101,7 @@ const LOTE = 1000;
 const LIMITE_PAINEL = 20_000;
 
 export const SELECT_GASTOS =
-  "id, competencia, tipo, loja_id, valor, situacao, situacao_vencimento, aprovacao_ok";
+  "id, competencia, tipo, loja_id, valor, situacao, situacao_vencimento, aprovacao_ok, pago_onfly";
 
 /**
  * Lançamentos de `deMes` a `ateMes` ("AAAA-MM"), com os campos dos totais e

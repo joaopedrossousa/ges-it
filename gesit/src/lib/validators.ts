@@ -5,6 +5,7 @@ import { hojeEmPalmas } from "./format";
 import { PERIFERICOS } from "./perifericos";
 import {
   CORES_KANBAN,
+  MODALIDADES_PAGAMENTO,
   MOMENTOS_IMAGEM,
   MOTIVOS_BAIXA,
   OPERADORAS,
@@ -574,9 +575,6 @@ export const servicoFinanceiroSchema = z.object({
 /** Valores do select de aprovação; "" = não informado (null no banco). */
 export const APROVACAO_OPCOES = ["", "ok", "nao_ok"] as const;
 
-const dataObrigatoria = (mensagem: string) =>
-  z.string({ error: mensagem }).trim().min(1, mensagem).pipe(z.iso.date("Data inválida."));
-
 /** Data do pagamento: só (e sempre) quando pago; não pode ser futura. */
 const MENSAGEM_DATA_PAGAMENTO = "Informe a data do pagamento.";
 
@@ -600,7 +598,12 @@ export const lancamentoSchema = z
     fornecedor: textoObrigatorio("o fornecedor", 150),
     descricao: textoOpcional(150),
     loja_id: idOpcional("Filial inválida."),
-    vencimento: dataObrigatoria("Informe o vencimento."),
+    /** À vista: vencimento opcional e pode ser "Pago via Onfly". A prazo: vencimento obrigatório. */
+    modalidade_pagamento: z
+      .enum(MODALIDADES_PAGAMENTO, { error: "Selecione a modalidade de pagamento." })
+      .default("a_prazo"),
+    vencimento: dataOpcional,
+    pago_onfly: z.boolean().default(false),
     valor: valorEmReais("O valor não pode ser negativo.").pipe(
       z.number({ error: "Informe o valor." }),
     ),
@@ -619,6 +622,14 @@ export const lancamentoSchema = z
   .refine((d) => d.situacao !== "pago" || d.data_pagamento !== null, {
     message: MENSAGEM_DATA_PAGAMENTO,
     path: ["data_pagamento"],
+  })
+  .refine((d) => d.modalidade_pagamento !== "a_prazo" || d.vencimento !== null, {
+    message: "Informe o vencimento (obrigatório a prazo).",
+    path: ["vencimento"],
+  })
+  .refine((d) => !d.pago_onfly || d.modalidade_pagamento === "a_vista", {
+    message: "Só lançamentos à vista podem ser pagos via Onfly.",
+    path: ["pago_onfly"],
   })
   // Fora de "pago" a data some (a check do banco exige).
   .transform((d) => (d.situacao === "pago" ? d : { ...d, data_pagamento: null }));

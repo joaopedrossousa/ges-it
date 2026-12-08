@@ -667,13 +667,15 @@ export type Database = {
           id: string
           id_aprovacao: string | null
           loja_id: string | null
+          modalidade_pagamento: Database["public"]["Enums"]["modalidade_pagamento"]
           observacao: string | null
+          pago_onfly: boolean
           servico_id: string | null
           situacao: Database["public"]["Enums"]["situacao_pagamento"]
           tipo: Database["public"]["Enums"]["tipo_despesa"]
           updated_at: string
           valor: number
-          vencimento: string
+          vencimento: string | null
         }
         Insert: {
           anexo_path?: string | null
@@ -687,13 +689,15 @@ export type Database = {
           id?: string
           id_aprovacao?: string | null
           loja_id?: string | null
+          modalidade_pagamento?: Database["public"]["Enums"]["modalidade_pagamento"]
           observacao?: string | null
+          pago_onfly?: boolean
           servico_id?: string | null
           situacao?: Database["public"]["Enums"]["situacao_pagamento"]
           tipo: Database["public"]["Enums"]["tipo_despesa"]
           updated_at?: string
           valor: number
-          vencimento: string
+          vencimento?: string | null
         }
         Update: {
           anexo_path?: string | null
@@ -707,13 +711,15 @@ export type Database = {
           id?: string
           id_aprovacao?: string | null
           loja_id?: string | null
+          modalidade_pagamento?: Database["public"]["Enums"]["modalidade_pagamento"]
           observacao?: string | null
+          pago_onfly?: boolean
           servico_id?: string | null
           situacao?: Database["public"]["Enums"]["situacao_pagamento"]
           tipo?: Database["public"]["Enums"]["tipo_despesa"]
           updated_at?: string
           valor?: number
-          vencimento?: string
+          vencimento?: string | null
         }
         Relationships: [
           {
@@ -1163,7 +1169,9 @@ export type Database = {
           loja_cidade: string | null
           loja_id: string | null
           loja_nome: string | null
+          modalidade_pagamento: Database["public"]["Enums"]["modalidade_pagamento"] | null
           observacao: string | null
+          pago_onfly: boolean | null
           servico_descricao: string | null
           servico_fornecedor: string | null
           servico_id: string | null
@@ -1520,6 +1528,7 @@ export type Database = {
         | "doacao"
         | "venda"
         | "outro"
+      modalidade_pagamento: "a_vista" | "a_prazo"
       prioridade_atividade: "alta" | "media" | "baixa"
       situacao_pagamento:
         | "solicitado_compras"
@@ -1700,6 +1709,7 @@ export const Constants = {
         "venda",
         "outro",
       ],
+      modalidade_pagamento: ["a_vista", "a_prazo"],
       prioridade_atividade: ["alta", "media", "baixa"],
       situacao_pagamento: [
         "solicitado_compras",

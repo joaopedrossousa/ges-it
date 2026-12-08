@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 import { limparBusca, primeiro } from "@/lib/busca";
-import { SITUACOES_VENCIMENTO, lerMes, type SituacaoVencimento } from "@/lib/financeiro";
+import {
+  SITUACOES_VENCIMENTO,
+  ehFiltroModalidade,
+  lerMes,
+  type FiltroModalidade,
+  type SituacaoVencimento,
+} from "@/lib/financeiro";
 import {
   SITUACOES_PAGAMENTO,
   TIPOS_DESPESA,
@@ -27,6 +33,8 @@ export type FiltrosLancamentos = {
   tipo?: TipoDespesa;
   situacao?: SituacaoPagamento;
   vencimento?: SituacaoVencimento;
+  /** À vista, a prazo ou à vista via Onfly (migration 032). */
+  modalidade?: FiltroModalidade;
   lojaId?: string;
   /** Fornecedor, descrição, identificador do serviço ou ID de aprovação. */
   busca: string;
@@ -36,7 +44,7 @@ export type FiltrosLancamentos = {
   servico?: string;
 };
 
-/** Lê ?mes, ?tipo, ?situacao, ?venc, ?loja, ?q, ?fornecedor e ?servico; valores inválidos são ignorados. */
+/** Lê ?mes, ?tipo, ?situacao, ?venc, ?modalidade, ?loja, ?q, ?fornecedor e ?servico; valores inválidos são ignorados. */
 export function lerFiltrosLancamentos(params: Params, agora = new Date()): FiltrosLancamentos {
   const ler = leitor(params);
   const loja = ler("loja");
@@ -45,6 +53,10 @@ export function lerFiltrosLancamentos(params: Params, agora = new Date()): Filtr
     tipo: tipoSchema.safeParse(ler("tipo")).data,
     situacao: situacaoSchema.safeParse(ler("situacao")).data,
     vencimento: vencimentoSchema.safeParse(ler("venc")).data,
+    modalidade: (() => {
+      const m = ler("modalidade");
+      return ehFiltroModalidade(m) ? m : undefined;
+    })(),
     lojaId: z.uuid().safeParse(loja).success ? loja : undefined,
     busca: limparBusca(ler("q") ?? "").slice(0, 100),
     fornecedor: limparBusca(ler("fornecedor") ?? "").slice(0, 150) || undefined,

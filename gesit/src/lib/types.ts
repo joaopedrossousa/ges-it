@@ -74,6 +74,9 @@ export type TipoDespesa = Enums<"tipo_despesa">;
 export type SituacaoPagamento = Enums<"situacao_pagamento">;
 export const TIPOS_DESPESA = Constants.public.Enums.tipo_despesa;
 export const SITUACOES_PAGAMENTO = Constants.public.Enums.situacao_pagamento;
+/** Migration 032: à vista (vencimento opcional, pode ser Onfly) ou a prazo. */
+export type ModalidadePagamento = Enums<"modalidade_pagamento">;
+export const MODALIDADES_PAGAMENTO = Constants.public.Enums.modalidade_pagamento;
 
 /** Atividades / Kanban (migration 017). Rótulos em src/lib/atividades.ts. */
 export type PrioridadeAtividade = Enums<"prioridade_atividade">;
