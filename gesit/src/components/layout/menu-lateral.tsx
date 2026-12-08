@@ -22,7 +22,9 @@ import { NavLinks } from "./nav-links";
  * (após um instante, para não piscar ao passar rente à borda), ao clicar ou
  * tocar fora, ao escolher um item, com Esc ou quando o foco sai dele. Expandido, fica por
  * cima do conteúdo: a tela não se desloca. O desenho recolhido é por CSS, com
- * a variante menu-recolhido (globals.css), ligada pelo atributo data-recolhido.
+ * a variante menu-recolhido (globals.css), ligada pelo atributo data-recolhido:
+ * a largura anima e os textos aparecem com fade logo depois (somem na hora ao
+ * recolher); os ícones ficam sempre na mesma posição.
  */
 export function MenuLateral({ cabecalho }: { cabecalho: ReactNode }) {
   const [recolhido, setRecolhido] = useState(true);
@@ -77,14 +79,15 @@ export function MenuLateral({ cabecalho }: { cabecalho: ReactNode }) {
           // Escolher uma tela recolhe o menu.
           if ((e.target as Element).closest("a[href]")) setRecolhido(true);
         }}
-        className="absolute inset-y-0 left-0 flex w-60 flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-[width,box-shadow] duration-200 motion-reduce:transition-none menu-recolhido:w-14 menu-recolhido:shadow-none"
+        className="absolute inset-y-0 left-0 flex w-60 flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-[width,box-shadow] duration-300 ease-in-out motion-reduce:transition-none menu-recolhido:w-14 menu-recolhido:shadow-none"
       >
         {/* Faixa da marca no topo do menu. */}
         <div className="h-1 shrink-0 bg-brand-blue" aria-hidden />
-        <div className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4 menu-recolhido:justify-center menu-recolhido:px-0">
+        <div className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
           {cabecalho}
         </div>
-        <div className="flex-1 overflow-y-auto p-3 menu-recolhido:px-2">
+        {/* Mesmo recuo nos dois estados: os ícones não saem do lugar ao expandir. */}
+        <div className="flex-1 overflow-x-hidden overflow-y-auto p-2">
           <NavLinks />
         </div>
       </aside>

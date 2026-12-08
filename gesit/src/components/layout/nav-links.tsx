@@ -171,17 +171,17 @@ function MenuAgrupado({ pathname }: { pathname: string | null }) {
               aria-expanded={aberto}
               aria-controls={listaId}
               className={cn(
-                "flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors menu-recolhido:justify-center menu-recolhido:px-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                "flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                 atual === g.id ? "text-foreground" : "text-muted-foreground",
               )}
             >
               <g.icon aria-hidden className="size-4 shrink-0" />
-              {/* Recolhido, o nome continua para leitores de tela. */}
-              <span className="truncate menu-recolhido:sr-only">{g.label}</span>
+              {/* Recolhido, o nome fica transparente (continua para leitores de tela). */}
+              <span className="truncate transition-opacity duration-200 delay-100 motion-reduce:transition-none menu-recolhido:opacity-0 menu-recolhido:delay-0">{g.label}</span>
               <ChevronDownIcon
                 aria-hidden
                 className={cn(
-                  "ml-auto size-4 shrink-0 transition-transform menu-recolhido:hidden",
+                  "ml-auto size-4 shrink-0 transition-[rotate,opacity] menu-recolhido:opacity-0",
                   !aberto && "-rotate-90",
                 )}
               />
@@ -189,7 +189,7 @@ function MenuAgrupado({ pathname }: { pathname: string | null }) {
             <div
               id={listaId}
               hidden={!aberto}
-              className="ml-3 flex flex-col gap-1 border-l border-sidebar-border pl-2 menu-recolhido:ml-0 menu-recolhido:border-l-0 menu-recolhido:pl-0"
+              className="ml-3 flex flex-col gap-1 border-l border-sidebar-border pl-2 transition-[margin,padding,border-color] duration-300 ease-in-out motion-reduce:transition-none menu-recolhido:ml-0 menu-recolhido:border-transparent menu-recolhido:pl-0"
             >
               {g.itens.map((item) => (
                 <LinkItem key={item.href} item={item} pathname={pathname} />
@@ -210,15 +210,15 @@ function LinkItem({ item, pathname }: { item: Item; pathname: string | null }) {
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors menu-recolhido:justify-center menu-recolhido:px-0",
+        "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
         active
           ? "bg-primary text-primary-foreground"
           : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
       )}
     >
       <Icon aria-hidden className="size-4 shrink-0" />
-      {/* Recolhido, o nome continua para leitores de tela. */}
-      <span className="truncate menu-recolhido:sr-only">{item.label}</span>
+      {/* Recolhido, o nome fica transparente (continua para leitores de tela). */}
+      <span className="truncate transition-opacity duration-200 delay-100 motion-reduce:transition-none menu-recolhido:opacity-0 menu-recolhido:delay-0">{item.label}</span>
     </Link>
   );
 }

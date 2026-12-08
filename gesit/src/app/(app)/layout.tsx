@@ -30,7 +30,7 @@ function Marca() {
         height={24}
         className="hidden size-6 dark:block"
       />
-      <span className="font-bold tracking-tight text-brand-navy menu-recolhido:hidden dark:text-foreground">
+      <span className="font-bold tracking-tight text-brand-navy whitespace-nowrap transition-opacity duration-200 delay-100 motion-reduce:transition-none menu-recolhido:opacity-0 menu-recolhido:delay-0 dark:text-foreground">
         GesIT
       </span>
     </span>
@@ -62,7 +62,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         cabecalho={
           <>
             <Marca />
-            <span className="text-xs text-muted-foreground menu-recolhido:hidden">Produtécnica</span>
+            <span className="text-xs whitespace-nowrap text-muted-foreground transition-opacity duration-200 delay-100 motion-reduce:transition-none menu-recolhido:opacity-0 menu-recolhido:delay-0">
+              Produtécnica
+            </span>
           </>
         }
       />
