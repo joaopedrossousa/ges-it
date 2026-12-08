@@ -177,7 +177,7 @@ function MenuAgrupado({ pathname }: { pathname: string | null }) {
             >
               <g.icon aria-hidden className="size-4 shrink-0" />
               {/* Recolhido, o nome fica transparente (continua para leitores de tela). */}
-              <span className="truncate transition-opacity duration-200 delay-100 motion-reduce:transition-none menu-recolhido:opacity-0 menu-recolhido:delay-0">{g.label}</span>
+              <span className="truncate transition-opacity duration-200 delay-100 menu-recolhido:opacity-0 menu-recolhido:delay-0">{g.label}</span>
               <ChevronDownIcon
                 aria-hidden
                 className={cn(
@@ -189,7 +189,7 @@ function MenuAgrupado({ pathname }: { pathname: string | null }) {
             <div
               id={listaId}
               hidden={!aberto}
-              className="ml-3 flex flex-col gap-1 border-l border-sidebar-border pl-2 transition-[margin,padding,border-color] duration-300 ease-in-out motion-reduce:transition-none menu-recolhido:ml-0 menu-recolhido:border-transparent menu-recolhido:pl-0"
+              className="ml-3 flex flex-col gap-1 border-l border-sidebar-border pl-2 transition-[margin,padding,border-color] duration-300 ease-in-out menu-recolhido:ml-0 menu-recolhido:border-transparent menu-recolhido:pl-0"
             >
               {g.itens.map((item) => (
                 <LinkItem key={item.href} item={item} pathname={pathname} />
@@ -218,7 +218,7 @@ function LinkItem({ item, pathname }: { item: Item; pathname: string | null }) {
     >
       <Icon aria-hidden className="size-4 shrink-0" />
       {/* Recolhido, o nome fica transparente (continua para leitores de tela). */}
-      <span className="truncate transition-opacity duration-200 delay-100 motion-reduce:transition-none menu-recolhido:opacity-0 menu-recolhido:delay-0">{item.label}</span>
+      <span className="truncate transition-opacity duration-200 delay-100 menu-recolhido:opacity-0 menu-recolhido:delay-0">{item.label}</span>
     </Link>
   );
 }

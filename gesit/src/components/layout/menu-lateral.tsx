@@ -79,7 +79,7 @@ export function MenuLateral({ cabecalho }: { cabecalho: ReactNode }) {
           // Escolher uma tela recolhe o menu.
           if ((e.target as Element).closest("a[href]")) setRecolhido(true);
         }}
-        className="absolute inset-y-0 left-0 flex w-60 flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-[width,box-shadow] duration-300 ease-in-out motion-reduce:transition-none menu-recolhido:w-14 menu-recolhido:shadow-none"
+        className="absolute inset-y-0 left-0 flex w-60 flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-[width,box-shadow] duration-300 ease-in-out menu-recolhido:w-14 menu-recolhido:shadow-none"
       >
         {/* Faixa da marca no topo do menu. */}
         <div className="h-1 shrink-0 bg-brand-blue" aria-hidden />
