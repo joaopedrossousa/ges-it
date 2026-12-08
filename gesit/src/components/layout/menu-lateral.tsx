@@ -18,14 +18,22 @@ import { NavLinks } from "./nav-links";
 
 /**
  * Menu lateral do desktop. Começa recolhido (só ícones); expande ao passar o
- * mouse (ou ao receber o foco pelo teclado) e recolhe ao clicar fora dele, ao
- * escolher um item, com Esc ou quando o foco sai dele. Expandido, fica por
+ * mouse (ou ao receber o foco pelo teclado) e recolhe quando o mouse sai dele
+ * (após um instante, para não piscar ao passar rente à borda), ao clicar ou
+ * tocar fora, ao escolher um item, com Esc ou quando o foco sai dele. Expandido, fica por
  * cima do conteúdo: a tela não se desloca. O desenho recolhido é por CSS, com
  * a variante menu-recolhido (globals.css), ligada pelo atributo data-recolhido.
  */
 export function MenuLateral({ cabecalho }: { cabecalho: ReactNode }) {
   const [recolhido, setRecolhido] = useState(true);
   const ref = useRef<HTMLElement>(null);
+  const timerSaida = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  function cancelarSaida() {
+    clearTimeout(timerSaida.current);
+  }
+
+  useEffect(() => cancelarSaida, []);
 
   // Clique (ou toque) fora do menu recolhe.
   useEffect(() => {
@@ -46,7 +54,14 @@ export function MenuLateral({ cabecalho }: { cabecalho: ReactNode }) {
         data-recolhido={recolhido ? "" : undefined}
         aria-label="Menu lateral"
         onPointerEnter={(e) => {
-          if (e.pointerType === "mouse") setRecolhido(false);
+          if (e.pointerType !== "mouse") return;
+          cancelarSaida();
+          setRecolhido(false);
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "mouse") return;
+          cancelarSaida();
+          timerSaida.current = setTimeout(() => setRecolhido(true), 150);
         }}
         onFocus={() => setRecolhido(false)}
         onBlur={(e) => {
