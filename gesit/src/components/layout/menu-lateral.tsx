@@ -1,8 +1,8 @@
 "use client";
 
-import { MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import { MenuIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,37 +13,67 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { definirMenuRecolhido, lerMenuRecolhido, useMenuRecolhido } from "@/hooks/use-menu-recolhido";
 
 import { NavLinks } from "./nav-links";
 
-/** Botão no pé do menu lateral que recolhe (só ícones) ou expande o menu. */
-export function BotaoRecolherMenu() {
-  const recolhido = useMenuRecolhido();
-  const rotulo = recolhido ? "Expandir menu" : "Recolher menu";
+/**
+ * Menu lateral do desktop. Começa recolhido (só ícones); expande ao passar o
+ * mouse (ou ao receber o foco pelo teclado) e recolhe ao clicar fora dele, ao
+ * escolher um item, com Esc ou quando o foco sai dele. Expandido, fica por
+ * cima do conteúdo: a tela não se desloca. O desenho recolhido é por CSS, com
+ * a variante menu-recolhido (globals.css), ligada pelo atributo data-recolhido.
+ */
+export function MenuLateral({ cabecalho }: { cabecalho: ReactNode }) {
+  const [recolhido, setRecolhido] = useState(true);
+  const ref = useRef<HTMLElement>(null);
 
-  const botao = (
-    <button
-      type="button"
-      onClick={() => definirMenuRecolhido(!lerMenuRecolhido())}
-      aria-expanded={!recolhido}
-      aria-label={rotulo}
-      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none menu-recolhido:justify-center menu-recolhido:px-0"
-    >
-      {/* Ícone e texto seguem o atributo só por CSS: certos já na 1ª pintura. */}
-      <PanelLeftCloseIcon aria-hidden className="size-4 shrink-0 menu-recolhido:hidden" />
-      <PanelLeftOpenIcon aria-hidden className="hidden size-4 shrink-0 menu-recolhido:block" />
-      <span className="truncate menu-recolhido:hidden">Recolher menu</span>
-    </button>
-  );
+  // Clique (ou toque) fora do menu recolhe.
+  useEffect(() => {
+    if (recolhido) return;
+    function aoApertar(e: PointerEvent) {
+      if (!ref.current?.contains(e.target as Node)) setRecolhido(true);
+    }
+    document.addEventListener("pointerdown", aoApertar);
+    return () => document.removeEventListener("pointerdown", aoApertar);
+  }, [recolhido]);
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{botao}</TooltipTrigger>
-      {/* Expandido, o texto já está à vista: sem dica. */}
-      {recolhido && <TooltipContent side="right">{rotulo}</TooltipContent>}
-    </Tooltip>
+    // Reserva só a largura do menu recolhido; o expandido se sobrepõe à tela.
+    <div className="sticky top-0 z-40 hidden h-svh w-14 shrink-0 md:block">
+      <aside
+        ref={ref}
+        data-menu-lateral
+        data-recolhido={recolhido ? "" : undefined}
+        aria-label="Menu lateral"
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse") setRecolhido(false);
+        }}
+        onFocus={() => setRecolhido(false)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setRecolhido(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setRecolhido(true);
+            (document.activeElement as HTMLElement | null)?.blur();
+          }
+        }}
+        onClick={(e) => {
+          // Escolher uma tela recolhe o menu.
+          if ((e.target as Element).closest("a[href]")) setRecolhido(true);
+        }}
+        className="absolute inset-y-0 left-0 flex w-60 flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-[width,box-shadow] duration-200 motion-reduce:transition-none menu-recolhido:w-14 menu-recolhido:shadow-none"
+      >
+        {/* Faixa da marca no topo do menu. */}
+        <div className="h-1 shrink-0 bg-brand-blue" aria-hidden />
+        <div className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4 menu-recolhido:justify-center menu-recolhido:px-0">
+          {cabecalho}
+        </div>
+        <div className="flex-1 overflow-y-auto p-3 menu-recolhido:px-2">
+          <NavLinks />
+        </div>
+      </aside>
+    </div>
   );
 }
 

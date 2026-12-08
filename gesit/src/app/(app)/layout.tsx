@@ -4,12 +4,10 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { BotaoRecolherMenu, MenuCelular } from "@/components/layout/menu-lateral";
-import { NavLinks } from "@/components/layout/nav-links";
+import { MenuCelular, MenuLateral } from "@/components/layout/menu-lateral";
 import { RastreadorNavegacao } from "@/components/layout/rastreador-navegacao";
 import { SeletorTema } from "@/components/tema/seletor-tema";
 import { Button } from "@/components/ui/button";
-import { SCRIPT_MENU } from "@/lib/menu-lateral";
 import { obterClaims } from "@/lib/sessao";
 
 import { signOut } from "./actions";
@@ -60,27 +58,14 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-svh w-full">
       <RastreadorNavegacao />
-      {/* Recolhe o menu antes da pintura, se for a preferência (src/lib/menu-lateral.ts). */}
-      <script dangerouslySetInnerHTML={{ __html: SCRIPT_MENU }} />
-      {/* Fixo na altura da tela: o botão de recolher fica sempre à vista. */}
-      <aside
-        data-menu-lateral
-        aria-label="Menu lateral"
-        className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 motion-reduce:transition-none md:flex menu-recolhido:w-14"
-      >
-        {/* Faixa da marca no topo do menu. */}
-        <div className="h-1 shrink-0 bg-brand-blue" aria-hidden />
-        <div className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4 menu-recolhido:justify-center menu-recolhido:px-0">
-          <Marca />
-          <span className="text-xs text-muted-foreground menu-recolhido:hidden">Produtécnica</span>
-        </div>
-        <div className="flex-1 overflow-y-auto p-3 menu-recolhido:px-2">
-          <NavLinks local="lateral" />
-        </div>
-        <div className="shrink-0 border-t border-sidebar-border p-3 menu-recolhido:px-2">
-          <BotaoRecolherMenu />
-        </div>
-      </aside>
+      <MenuLateral
+        cabecalho={
+          <>
+            <Marca />
+            <span className="text-xs text-muted-foreground menu-recolhido:hidden">Produtécnica</span>
+          </>
+        }
+      />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between gap-4 border-t-4 border-b border-t-brand-blue px-4 md:border-t-0">
