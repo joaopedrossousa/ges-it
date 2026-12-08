@@ -491,7 +491,7 @@ export function Quadro({ colunas, atividades, categorias, usuarios, hoje, usuari
               ref={quadroRef}
               className="-mx-4 h-[var(--altura-quadro,calc(100dvh-16rem))] min-h-[calc(100dvh-6rem)] overflow-auto px-4 pb-2 md:-mx-6 md:min-h-96 md:px-6"
             >
-              <div className="flex min-h-full w-max items-start gap-4">
+              <div className="flex min-h-full w-max items-start gap-4 pb-6">
                 {colunasEmOrdem.map((c, i) => (
                   <ColunaKanban
                     key={c.id}
