@@ -8,6 +8,8 @@ import { REGEX_CAMINHO_ANEXO } from "@/lib/anexos";
 import { SITUACAO_PAGAMENTO_LABEL, nomeFinanceiro } from "@/lib/financeiro";
 import { createClient } from "@/lib/supabase/server";
 import {
+  aprovacaoLancamentoSchema,
+  idAprovacaoLancamentoSchema,
   lancamentoSchema,
   servicoFinanceiroSchema,
   situacaoLancamentoSchema,
@@ -219,6 +221,52 @@ export async function alterarSituacaoLancamento(
 
   revalidar();
   return { ok: true, mensagem: `Situação alterada para "${SITUACAO_PAGAMENTO_LABEL[parsed.data.situacao]}".` };
+}
+
+/** Clique na coluna Aprovação: grava OK (true) ou Não OK (false) sem abrir o Editar. */
+export async function alterarAprovacaoLancamento(
+  id: string,
+  aprovacaoOk: boolean,
+): Promise<ActionResult> {
+  if (!idSchema.safeParse(id).success) return { ok: false, error: "Lançamento inválido." };
+  const parsed = aprovacaoLancamentoSchema.safeParse({ aprovacao_ok: aprovacaoOk });
+  if (!parsed.success) return { ok: false, error: "Aprovação inválida." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("lancamentos")
+    .update(parsed.data)
+    .eq("id", id)
+    .select("id");
+  if (error) return erroDoBanco(error);
+  if (!data?.length) return { ok: false, error: "Lançamento não encontrado." };
+
+  revalidar();
+  return { ok: true };
+}
+
+/** Edição na célula ID da Aprovação. Texto vazio apaga o ID (null). */
+export async function alterarIdAprovacaoLancamento(
+  id: string,
+  idAprovacao: string,
+): Promise<ActionResult & { valor?: string | null }> {
+  if (!idSchema.safeParse(id).success) return { ok: false, error: "Lançamento inválido." };
+  const parsed = idAprovacaoLancamentoSchema.safeParse({ id_aprovacao: idAprovacao });
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "ID da aprovação inválido." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("lancamentos")
+    .update(parsed.data)
+    .eq("id", id)
+    .select("id");
+  if (error) return erroDoBanco(error);
+  if (!data?.length) return { ok: false, error: "Lançamento não encontrado." };
+
+  revalidar();
+  return { ok: true, valor: parsed.data.id_aprovacao };
 }
 
 /**

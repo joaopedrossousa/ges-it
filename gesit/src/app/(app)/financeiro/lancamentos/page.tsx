@@ -46,6 +46,7 @@ import { createClient } from "@/lib/supabase/server";
 import { TIPOS_DESPESA } from "@/lib/types";
 import { nomeDoAutor, nomesDeUsuarios, type AutorExibicao } from "@/lib/usuarios-servidor";
 
+import { AprovacaoClicavel, IdAprovacaoEditavel } from "./celulas-aprovacao";
 import { FiltrosLancamentos } from "./filtros";
 import { LancamentoFormDialog, type LancamentoEditavel } from "./lancamento-form-dialog";
 import { SituacaoMenu } from "./situacao-menu";
@@ -345,20 +346,41 @@ async function Conteudo({ searchParams }: { searchParams: SearchParams }) {
                           dias={l.dias_para_vencer}
                         />
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{l.id_aprovacao ?? "—"}</TableCell>
-                      <TableCell>
-                        <span
-                          className={
-                            l.aprovacao_ok === false
-                              ? "font-medium text-destructive"
-                              : l.aprovacao_ok === null
-                                ? "text-muted-foreground"
-                                : undefined
-                          }
-                        >
-                          {rotuloAprovacao(l.aprovacao_ok)}
-                        </span>
-                      </TableCell>
+                      {editavel ? (
+                        <>
+                          <TableCell>
+                            <IdAprovacaoEditavel
+                              lancamentoId={editavel.id}
+                              nome={editavel.fornecedor}
+                              idAprovacao={editavel.id_aprovacao}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <AprovacaoClicavel
+                              lancamentoId={editavel.id}
+                              nome={editavel.fornecedor}
+                              aprovacaoOk={editavel.aprovacao_ok}
+                            />
+                          </TableCell>
+                        </>
+                      ) : (
+                        <>
+                          <TableCell className="font-mono text-xs">{l.id_aprovacao ?? "—"}</TableCell>
+                          <TableCell>
+                            <span
+                              className={
+                                l.aprovacao_ok === false
+                                  ? "font-medium text-destructive"
+                                  : l.aprovacao_ok === null
+                                    ? "text-muted-foreground"
+                                    : undefined
+                              }
+                            >
+                              {rotuloAprovacao(l.aprovacao_ok)}
+                            </span>
+                          </TableCell>
+                        </>
+                      )}
                       <TableCell className="max-w-48">
                         {l.observacao ? (
                           <span className="block truncate" title={l.observacao}>
