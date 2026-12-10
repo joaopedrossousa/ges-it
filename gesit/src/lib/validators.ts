@@ -650,6 +650,16 @@ export const lancamentoSchema = z
   }));
 
 /** Mudança rápida de situação na linha do lançamento. */
+/** Edição na linha da tabela: só o ID da aprovação (vazio = apagar). */
+export const idAprovacaoLancamentoSchema = z.object({
+  id_aprovacao: textoOpcional(100),
+});
+
+/** Clique na coluna Aprovação: alterna OK / Não OK. */
+export const aprovacaoLancamentoSchema = z.object({
+  aprovacao_ok: z.boolean({ error: "Aprovação inválida." }),
+});
+
 export const situacaoLancamentoSchema = z
   .object({
     situacao: z.enum(SITUACOES_PAGAMENTO, { error: "Situação inválida." }),
